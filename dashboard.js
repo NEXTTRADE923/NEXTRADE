@@ -107,3 +107,102 @@ document.getElementById('logout').addEventListener('click', async () => {
 loadNotifications();
 
 loadDashboard();
+
+const supportButton = document.getElementById('sendSupportMessage');
+const supportInput = document.getElementById('supportMessage');
+const supportStatus = document.getElementById('supportStatus');
+const supportMessagesBox = document.getElementById('mySupportMessages');
+
+async function loadSupportMessages() {
+  try {
+    const { data: sessionData, error: sessionError } =
+      await supabase.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    const user = sessionData.session?.user;
+
+    if (!user) {
+      supportMessagesBox.textContent = 'Please login first.';
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('support_messages')
+      .select('id, message, admin_reply, status, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    supportMessagesBox.innerHTML = '';
+
+    if (!data || data.length === 0) {
+      supportMessagesBox.textContent = 'No messages yet.';
+      return;
+    }
+
+    data.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'card';
+
+      const message = document.createElement('p');
+      message.textContent = 'You: ' + item.message;
+
+      const reply = document.createElement('p');
+      reply.textContent = 'Admin Reply: ' + (item.admin_reply || 'Waiting for reply');
+
+      const status = document.createElement('p');
+      status.textContent = 'Status: ' + item.status;
+
+      card.append(message, reply, status);
+      supportMessagesBox.appendChild(card);
+    });
+
+  } catch (error) {
+    supportMessagesBox.textContent = 'Error: ' + error.message;
+  }
+}
+
+supportButton.addEventListener('click', async () => {
+  const message = supportInput.value.trim();
+
+  if (!message) {
+    supportStatus.textContent = 'Please write a message.';
+    return;
+  }
+
+  supportButton.disabled = true;
+  supportStatus.textContent = 'Sending...';
+
+  try {
+    const { data: sessionData, error: sessionError } =
+      await supabase.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    const user = sessionData.session?.user;
+
+    if (!user) throw new Error('Please login again.');
+
+    const { error } = await supabase
+      .from('support_messages')
+      .insert({
+        user_id: user.id,
+        message: message
+      });
+
+    if (error) throw error;
+
+    supportInput.value = '';
+    supportStatus.textContent = 'Message sent successfully.';
+    await loadSupportMessages();
+
+  } catch (error) {
+    supportStatus.textContent = 'Error: ' + error.message;
+  }
+
+  supportButton.disabled = false;
+});
+
+loadSupportMessages();
