@@ -1,0 +1,158 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXTRADE Invite Friend</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ background:#101827;
+ color:white;
+ font-family:Arial,sans-serif;
+ padding:20px;
+ margin:0;
+}
+.card{
+ background:#1c2b40;
+ padding:20px;
+ border-radius:12px;
+ margin:20px auto;
+ max-width:500px;
+}
+h2{color:#38d9a9}
+input{
+ width:100%;
+ padding:14px;
+ margin:12px 0;
+ border:1px solid #40536b;
+ border-radius:8px;
+ background:#101827;
+ color:white;
+}
+button{
+ width:100%;
+ padding:14px;
+ margin:8px 0;
+ border:0;
+ border-radius:8px;
+ background:#38d9a9;
+ font-weight:bold;
+ cursor:pointer;
+}
+a{color:#38d9a9}
+#status{color:#aab8ca}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+<h2>NEXTRADE</h2>
+<h3>Invite Friend</h3>
+
+<p>Your Referral Code</p>
+<input id="referralCode" readonly placeholder="Loading...">
+
+<p>Your Invitation Link</p>
+<input id="referralLink" readonly placeholder="Loading...">
+
+<button id="copyCode">Copy Referral Code</button>
+<button id="copyLink">Copy Invitation Link</button>
+<button id="shareLink">Share with Friend</button>
+
+<p id="status">Loading your referral details...</p>
+
+<p><a href="dashboard.html">Back to Dashboard</a></p>
+</div>
+
+<script type="module">
+import { supabase } from './supabase.js';
+
+const codeBox = document.getElementById('referralCode');
+const linkBox = document.getElementById('referralLink');
+const status = document.getElementById('status');
+
+let invitationLink = '';
+
+async function loadReferral() {
+  try {
+    const { data: sessionData, error: sessionError } =
+      await supabase.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    const user = sessionData.session?.user;
+
+    if (!user) {
+      window.location.href = 'login.html';
+      return;
+    }
+
+    const { data: profile, error } = await supabase
+      .from('profiles')
+      .select('referral_code')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!profile || !profile.referral_code) {
+      throw new Error('Referral code not found in your profile.');
+    }
+
+    codeBox.value = profile.referral_code;
+
+    invitationLink =
+      window.location.origin +
+      window.location.pathname.replace('referral.html', 'register.html') +
+      '?ref=' + encodeURIComponent(profile.referral_code);
+
+    linkBox.value = invitationLink;
+    status.textContent = 'Your invitation link is ready.';
+
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+document.getElementById('copyCode').addEventListener('click', async () => {
+  if (!codeBox.value) return;
+  await navigator.clipboard.writeText(codeBox.value);
+  status.textContent = 'Referral code copied.';
+});
+
+document.getElementById('copyLink').addEventListener('click', async () => {
+  if (!invitationLink) return;
+  await navigator.clipboard.writeText(invitationLink);
+  status.textContent = 'Invitation link copied.';
+});
+
+document.getElementById('shareLink').addEventListener('click', async () => {
+  if (!invitationLink) return;
+
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: 'NEXTRADE Invitation',
+        text: 'Join me on NEXTRADE',
+        url: invitationLink
+      });
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        status.textContent = 'Sharing failed. Copy the link instead.';
+      }
+    }
+  } else {
+    await navigator.clipboard.writeText(invitationLink);
+    status.textContent = 'Invitation link copied.';
+  }
+});
+
+loadReferral();
+</script>
+
+</body>
+</html>
