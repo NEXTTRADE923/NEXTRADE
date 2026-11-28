@@ -1,3 +1,4 @@
+
 import { supabase } from './supabase.js';
 
 const form = document.getElementById('registerForm');
@@ -35,14 +36,15 @@ form.addEventListener('submit', async (e) => {
     if (error) throw error;
 
     if (data.session) {
-      alert('Account created successfully');
-      location.href = 'dashboard.html';
+      alert('Account created successfully!');
+      window.location.href = 'dashboard.html';
     } else {
-      alert('Registration submitted. Email confirmation may be required.');
+      alert('Account created! Please verify your Gmail, then login.');
+      window.location.href = 'login.html';
     }
 
   } catch (error) {
-    alert(error.message);
+    alert('Registration failed: ' + error.message);
   } finally {
     button.disabled = false;
     button.textContent = 'Create Account';
