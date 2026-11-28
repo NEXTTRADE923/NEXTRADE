@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NEXTRADE Admin Panel</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101827;color:#fff;font-family:Arial}
@@ -23,8 +24,12 @@ h3{color:#38d9a9}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .danger{background:#ff7676}
 .secondary{background:#40536b;color:white}
+.progress-box{background:#263950;padding:14px;border-radius:9px;margin-top:12px}
+.progress-number{font-size:25px;font-weight:bold;color:#38d9a9}
+.progress-label{font-size:13px;color:#aab8ca}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -59,7 +64,9 @@ h3{color:#38d9a9}
 </section>
 
 <section id="customerDetails" class="hidden">
+
 <button id="backCustomers" class="secondary">← Back to Customers</button>
+
 <h3>Customer Details</h3>
 <div id="selectedCustomer"></div>
 
@@ -78,6 +85,24 @@ h3{color:#38d9a9}
 <div class="card">
 <h3>Order Management</h3>
 <p id="customerOrderStatus">Loading order status...</p>
+
+<div class="progress-box">
+<h3>Private Admin Task Progress</h3>
+
+<p class="progress-label">Completed Orders</p>
+<div id="adminCompletedOrders" class="progress-number">Not loaded</div>
+
+<p class="progress-label">Total Target</p>
+<div id="adminTotalTarget" class="progress-number">Not set</div>
+
+<p class="progress-label">Remaining Orders</p>
+<div id="adminRemainingOrders" class="progress-number">Not calculated</div>
+
+<p class="small">
+This progress information is for Admin only.
+</p>
+</div>
+
 <div class="actions">
 <button id="pauseOrders" class="danger">Pause Orders</button>
 <button id="resumeOrders">Resume Orders</button>
@@ -101,6 +126,7 @@ h3{color:#38d9a9}
 <h3>Customer Activity</h3>
 <div id="customerActivity">Activity history will appear here.</div>
 </div>
+
 </section>
 
 <section id="orders" class="hidden">
@@ -142,5 +168,6 @@ h3{color:#38d9a9}
 </main>
 
 <script type="module" src="admin.js"></script>
+
 </body>
 </html>
