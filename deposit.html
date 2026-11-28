@@ -1,28 +1,142 @@
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NEXTRADE Deposit</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXTRADE Wallet</title>
 <style>
-body{background:#101827;color:white;font-family:Arial;padding:20px}
-.box{background:#26364c;padding:18px;border-radius:12px}
-button{width:100%;padding:14px;margin:10px 0;background:#38d9a9;border:0;border-radius:8px}
-.address{background:#101827;padding:12px;overflow-wrap:anywhere}
-a{color:#38d9a9}
+*{box-sizing:border-box}
+body{
+ margin:0;padding:20px;background:#101827;
+ color:white;font-family:Arial,sans-serif
+}
+.container{max-width:480px;margin:auto}
+.card{
+ background:#1b293b;border:1px solid #304158;
+ border-radius:14px;padding:18px;margin:16px 0
+}
+h2{margin-top:5px}
+h3{margin-top:0}
+.label{display:block;margin:14px 0 7px;color:#b9c7d8}
+input{
+ width:100%;padding:13px;border-radius:8px;
+ border:1px solid #40536c;background:#101827;
+ color:white;font-size:15px
+}
+button{
+ width:100%;padding:13px;margin-top:14px;
+ border:0;border-radius:8px;background:#2878ed;
+ color:white;font-size:15px;font-weight:bold
+}
+.address{
+ padding:13px;background:#101827;
+ border:1px solid #40536c;border-radius:8px;
+ overflow-wrap:anywhere;font-size:14px
+}
+.balance{font-size:28px;font-weight:bold}
+.note{
+ background:#40351d;color:#ffdc8a;padding:12px;
+ border-radius:8px;font-size:13px;line-height:1.5
+}
+.status{color:#9fc5ff;font-size:14px}
 </style>
 </head>
 <body>
-<h1>NEXTRADE</h1>
-<h2>My Own Account Deposit</h2>
-<div class="box">
-<h3>TRC20 Wallet Address</h3>
-<p id="address" class="address">Loading address...</p>
-<button id="copy">Copy Address</button>
-<p>After payment, contact Customer Service and submit your payment receipt for verification.</p>
-<a href="support.html">Open Customer Service</a>
+<div class="container">
+
+<h2>NEXTRADE Wallet</h2>
+
+<div class="note">
+ TRANSACTIONS — TESTING ONLY.
+real USDT is accepted or transferred.
 </div>
-<p><a href="dashboard.html">Back to Dashboard</a></p>
-<script type="module" src="deposit.js"></script>
+
+<div class="card">
+<h3>Wallet Balance</h3>
+<div class="balance" id="balance">0.00 USDT</div>
+<p class="status"> balance only</p>
+</div>
+
+<div class="card">
+<h3>Platform TRC20 Test Address</h3>
+<p class="label">Test Address</p>
+<div class="address" id="platformAddress">
+TEST ADDRESS —  REAL DEPOSITS
+</div>
+<button onclick="copyAddress()">Copy Test Address</button>
+<p id="copyStatus" class="status"></p>
+
+<div class="card">
+<h3>Deposit </h3>
+<label class="label"> Deposit Amount</label>
+<input id="depositAmount" type="number"
+min="1" placeholder="Enter test amount">
+<button onclick="demoDeposit()" submit Request</button>
+<p id="depositStatus" class="status"></p>
+</div>
+
+<div class="card">
+<h3>Your TRC20 Test Address</h3>
+<label class="label">Your Test Wallet Address</label>
+<input id="customerWallet"
+placeholder="Enter test address">
+<button onclick="saveWallet()">Save Test Address</button>
+<p id="walletStatus" class="status"></p>
+</div>
+
+<div class="card">
+<h3>Withdrawal Simulation</h3>
+<label class="label"> Withdrawal Amount</label>
+<input id="withdrawAmount" type="number"
+min="1" placeholder="Enter test amount">
+<button onclick="demoWithdraw()">Submit Request</button>
+<p id="withdrawStatus" class="status"></p>
+</div>
+
+</div>
+
+<script>
+function copyAddress(){
+ const address =
+ document.getElementById('platformAddress').textContent;
+ if(navigator.clipboard){
+  navigator.clipboard.writeText(address).then(()=>{
+   document.getElementById('copyStatus').textContent =
+    'Test address copied';
+  }).catch(()=>{
+   document.getElementById('copyStatus').textContent =
+    'Copy unavailable';
+  });
+ }
+}
+
+function demoDeposit(){
+ const amount=Number(
+  document.getElementById('depositAmount').value
+ );
+ document.getElementById('depositStatus').textContent =
+  Number.isFinite(amount)&&amount>0
+  ? 'D request created. funds received.'
+  : 'Enter a valid test amount.';
+}
+
+function saveWallet(){
+ const address=document.getElementById('customerWallet').value.trim();
+ document.getElementById('walletStatus').textContent =
+  address ? 'Test address entered. No crypto transfer enabled.'
+  : 'Enter a test address first.';
+}
+
+function demoWithdraw(){
+ const amount=Number(
+  document.getElementById('withdrawAmount').value
+ );
+ document.getElementById('withdrawStatus').textContent =
+  Number.isFinite(amount)&&amount>0
+  ? ' withdrawal request only.  money will be sent.'
+  : 'Enter a valid test amount.';
+}
+</script>
 </body>
 </html>
