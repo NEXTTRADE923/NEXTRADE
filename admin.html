@@ -262,6 +262,75 @@ try{
 
 <script type="module">
 import {supabase} from './supabase.js';
+ const customerSelect =
+document.getElementById('notifyCustomer');
+
+const sendButton =
+document.getElementById('sendNotification');
+
+const notificationStatus =
+document.getElementById('notificationStatus');
+
+async function loadNotificationCustomers() {
+  const {data, error} = await supabase
+    .from('profiles')
+    .select('id, username')
+    .order('username');
+
+  if (error) {
+    customerSelect.innerHTML =
+      '<option value="">Unable to load customers</option>';
+    notificationStatus.textContent = error.message;
+    return;
+  }
+
+  customerSelect.innerHTML =
+    '<option value="">Select customer</option>';
+
+  data.forEach(customer => {
+    const option = document.createElement('option');
+    option.value = customer.id;
+    option.textContent = customer.username || customer.id;
+    customerSelect.appendChild(option);
+  });
+}
+
+sendButton.addEventListener('click', async () => {
+  const user_id = customerSelect.value;
+  const title = document
+    .getElementById('notificationTitle').value.trim();
+  const message = document
+    .getElementById('notificationText').value.trim();
+
+  if (!user_id || !title || !message) {
+    notificationStatus.textContent =
+      'Select customer and enter title and message.';
+    return;
+  }
+
+  sendButton.disabled = true;
+  notificationStatus.textContent = 'Sending...';
+
+  const {error} = await supabase
+    .from('notifications')
+    .insert({
+      user_id,
+      title,
+      message
+    });
+
+  if (error) {
+    notificationStatus.textContent =
+      'Error: ' + error.message;
+  } else {
+    notificationStatus.textContent =
+      'Notification sent successfully.';
+  }
+
+  sendButton.disabled = false;
+});
+
+loadNotificationCustomers();
 
 const status=document.getElementById('securityStatus');
 
