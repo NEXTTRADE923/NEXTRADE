@@ -178,7 +178,7 @@ sendNotification.addEventListener('click', async () => {
     notificationText.value = '';
   }
 
-  sendNotification.disabled = add fund;
+  sendNotification.disabled = false;;
 });
 
 document.querySelectorAll('[data-section]').forEach(button => {
