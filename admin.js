@@ -1,68 +1,79 @@
-
 import { supabase } from './supabase.js';
 
-const adminStatus = document.getElementById('adminStatus');
-const customerList = document.getElementById('customerList');
-const orderList = document.getElementById('orderList');
-const referralList = document.getElementById('referralList');
+const $ = id => document.getElementById(id);
 
-const notifyCustomer = document.getElementById('notifyCustomer');
-const notificationTitle = document.getElementById('notificationTitle');
-const notificationText = document.getElementById('notificationText');
-const notificationStatus = document.getElementById('notificationStatus');
-const sendNotification = document.getElementById('sendNotification');
+const adminStatus = $('adminStatus');
+const customerList = $('customerList');
+const orderList = $('orderList');
+const referralList = $('referralList');
 
 let customers = [];
+let selectedCustomer = null;
+
+function showSection(id) {
+  document.querySelectorAll('main section').forEach(section => {
+    section.classList.add('hidden');
+  });
+
+  $(id)?.classList.remove('hidden');
+}
 
 async function verifyAdmin() {
-  const { data, error } = await supabase.auth.getSession();
+  try {
+    adminStatus.textContent = 'Checking admin access...';
 
-  if (error || !data.session) {
-    window.location.href = 'admin-login.html';
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+
+    if (!data.session) {
+      location.href = 'admin-login.html';
+      return false;
+    }
+
+    const { data: admin, error: adminError } = await supabase
+      .from('admin_users')
+      .select('user_id')
+      .eq('user_id', data.session.user.id)
+      .maybeSingle();
+
+    if (adminError) throw adminError;
+
+    if (!admin) {
+      adminStatus.textContent = 'Admin account not authorized';
+      return false;
+    }
+
+    adminStatus.textContent = 'Admin access verified';
+    return true;
+
+  } catch (error) {
+    adminStatus.textContent = 'Error: ' + error.message;
     return false;
   }
-
-  const { data: admin, error: adminError } = await supabase
-    .from('admin_users')
-    .select('user_id')
-    .eq('user_id', data.session.user.id)
-    .maybeSingle();
-
-  if (adminError || !admin) {
-    await supabase.auth.signOut();
-    window.location.href = 'admin-login.html';
-    return false;
-  }
-
-  adminStatus.textContent = 'Admin access verified';
-  return true;
 }
 
 async function loadCustomers() {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, full_name, username, email, mobile, referral_code, referred_by')
-    .order('full_name');
+  customerList.textContent = 'Loading customers...';
 
-  if (error) {
-    customerList.textContent = 'Customers load error: ' + error.message;
-    notifyCustomer.innerHTML = '<option value="">Unable to load</option>';
-    return;
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, full_name, username, email, mobile, referral_code, referred_by')
+      .order('full_name');
+
+    if (error) throw error;
+
+    customers = data || [];
+    showCustomers(customers);
+    fillCustomerSelect();
+    showReferrals();
+
+    $('dashboardSummary').textContent =
+      'Total customers: ' + customers.length;
+
+  } catch (error) {
+    customerList.textContent = 'Customer error: ' + error.message;
   }
-
-  customers = data || [];
-  showCustomers(customers);
-
-  notifyCustomer.innerHTML = '<option value="">Select customer</option>';
-
-  customers.forEach(customer => {
-    const option = document.createElement('option');
-    option.value = customer.id;
-    option.textContent = customer.username || customer.full_name || customer.id;
-    notifyCustomer.appendChild(option);
-  });
-
-  showReferrals();
 }
 
 function showCustomers(list) {
@@ -78,61 +89,140 @@ function showCustomers(list) {
     item.className = 'item';
 
     const name = document.createElement('h3');
-    name.textContent = customer.full_name || customer.username || 'Customer';
+    name.textContent =
+      customer.full_name || customer.username || 'Customer';
 
-    const details = document.createElement('p');
-    details.textContent =
-      'Username: ' + (customer.username || '-') +
-      ' | Email: ' + (customer.email || '-') +
-      ' | Mobile: ' + (customer.mobile || '-');
+    const email = document.createElement('p');
+    email.textContent = 'Email: ' + (customer.email || '-');
 
-    const code = document.createElement('p');
-    code.textContent = 'Referral Code: ' + (customer.referral_code || '-');
+    const username = document.createElement('p');
+    username.textContent = 'Username: ' + (customer.username || '-');
 
-    item.append(name, details, code);
+    const open = document.createElement('button');
+    open.textContent = 'Open Customer';
+    open.addEventListener('click', () => openCustomer(customer));
+
+    item.append(name, username, email, open);
     customerList.appendChild(item);
   });
 }
 
-async function loadOrders() {
-  const { data, error } = await supabase
-    .from('orders')
-    .select('id, user_id, products_id, order_status, created_at')
-    .order('created_at', { ascending: false });
+function fillCustomerSelect() {
+  ['notifyCustomer'].forEach(id => {
+    const select = $(id);
+    if (!select) return;
 
-  if (error) {
-    orderList.textContent = 'Orders load error: ' + error.message;
-    return;
-  }
+    select.innerHTML = '<option value="">Select customer</option>';
 
-  orderList.innerHTML = '';
-
-  if (!data || data.length === 0) {
-    orderList.textContent = 'No orders found.';
-    return;
-  }
-
-  data.forEach(order => {
-    const item = document.createElement('div');
-    item.className = 'item';
-
-    const heading = document.createElement('h3');
-    heading.textContent = 'Order #' + order.id;
-
-    const details = document.createElement('p');
-    details.textContent =
-      'Customer ID: ' + order.user_id +
-      ' | Status: ' + (order.order_status || 'Not set');
-
-    item.append(heading, details);
-    orderList.appendChild(item);
+    customers.forEach(customer => {
+      const option = document.createElement('option');
+      option.value = customer.id;
+      option.textContent =
+        customer.username || customer.full_name || customer.id;
+      select.appendChild(option);
+    });
   });
+}
+
+async function openCustomer(customer) {
+  selectedCustomer = customer;
+
+  showSection('customerDetails');
+
+  $('selectedCustomer').innerHTML = '';
+
+  const fields = [
+    ['Name', customer.full_name],
+    ['Username', customer.username],
+    ['Email', customer.email],
+    ['Mobile', customer.mobile],
+    ['Referral Code', customer.referral_code],
+    ['Account ID', customer.id]
+  ];
+
+  fields.forEach(([label, value]) => {
+    const p = document.createElement('p');
+    p.textContent = label + ': ' + (value || '-');
+    $('selectedCustomer').appendChild(p);
+  });
+
+  await loadCustomerOrders(customer.id);
+}
+
+async function loadCustomerOrders(userId) {
+  const box = $('customerOrders');
+  box.textContent = 'Loading orders...';
+
+  try {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('id, order_status, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    box.innerHTML = '';
+
+    if (!data || !data.length) {
+      box.textContent = 'No orders found.';
+      return;
+    }
+
+    data.forEach(order => {
+      const item = document.createElement('div');
+      item.className = 'item';
+      item.textContent =
+        'Order #' + order.id +
+        ' | Status: ' + (order.order_status || 'Not set');
+      box.appendChild(item);
+    });
+
+    $('customerOrderStatus').textContent =
+      'Orders found: ' + data.length;
+
+  } catch (error) {
+    box.textContent = 'Order error: ' + error.message;
+  }
+}
+
+async function loadOrders() {
+  orderList.textContent = 'Loading orders...';
+
+  try {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('id, user_id, order_status, created_at')
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    orderList.innerHTML = '';
+
+    if (!data || !data.length) {
+      orderList.textContent = 'No orders found.';
+      return;
+    }
+
+    data.forEach(order => {
+      const item = document.createElement('div');
+      item.className = 'item';
+      item.textContent =
+        'Order #' + order.id +
+        ' | Customer: ' + order.user_id +
+        ' | Status: ' + (order.order_status || '-');
+      orderList.appendChild(item);
+    });
+
+  } catch (error) {
+    orderList.textContent = 'Orders error: ' + error.message;
+  }
 }
 
 function showReferrals() {
   referralList.innerHTML = '';
 
-  const referred = customers.filter(customer => customer.referred_by);
+  const referred = customers.filter(c => c.referred_by);
 
   if (!referred.length) {
     referralList.textContent = 'No referred accounts found.';
@@ -142,73 +232,86 @@ function showReferrals() {
   referred.forEach(customer => {
     const item = document.createElement('div');
     item.className = 'item';
-
-    const name = document.createElement('p');
-    name.textContent =
-      (customer.full_name || customer.username || 'Customer') +
-      ' — Referred by account ID: ' + customer.referred_by;
-
-    item.appendChild(name);
+    item.textContent =
+      (customer.username || customer.full_name || 'Customer') +
+      ' | Referred account ID: ' + customer.referred_by;
     referralList.appendChild(item);
   });
 }
 
-sendNotification.addEventListener('click', async () => {
-  const user_id = notifyCustomer.value;
-  const title = notificationTitle.value.trim();
-  const message = notificationText.value.trim();
-
-  if (!user_id || !title || !message) {
-    notificationStatus.textContent = 'Select customer and enter title and message.';
+async function sendNotice(userId, title, message, statusElement) {
+  if (!userId || !title || !message) {
+    statusElement.textContent = 'Complete all fields.';
     return;
   }
 
-  sendNotification.disabled = true;
-  notificationStatus.textContent = 'Sending...';
+  statusElement.textContent = 'Sending...';
 
-  const { error } = await supabase
-    .from('notifications')
-    .insert({ user_id, title, message });
+  try {
+    const { error } = await supabase
+      .from('notifications')
+      .insert({
+        user_id: userId,
+        title,
+        message
+      });
 
-  if (error) {
-    notificationStatus.textContent = 'Error: ' + error.message;
-  } else {
-    notificationStatus.textContent = 'Notification sent successfully.';
-    notificationTitle.value = '';
-    notificationText.value = '';
+    if (error) throw error;
+
+    statusElement.textContent = 'Notification sent successfully.';
+
+  } catch (error) {
+    statusElement.textContent = 'Error: ' + error.message;
   }
+}
 
-  sendNotification.disabled = false;;
+$('sendNotification').addEventListener('click', async () => {
+  await sendNotice(
+    $('notifyCustomer').value,
+    $('notificationTitle').value.trim(),
+    $('notificationText').value.trim(),
+    $('notificationStatus')
+  );
+});
+
+$('sendCustomerNotice').addEventListener('click', async () => {
+  if (!selectedCustomer) return;
+
+  await sendNotice(
+    selectedCustomer.id,
+    $('customerNoticeTitle').value.trim(),
+    $('customerNoticeMessage').value.trim(),
+    $('customerNoticeStatus')
+  );
+});
+
+$('customerSearch').addEventListener('input', event => {
+  const term = event.target.value.toLowerCase();
+
+  showCustomers(customers.filter(customer =>
+    (customer.full_name || '').toLowerCase().includes(term) ||
+    (customer.username || '').toLowerCase().includes(term) ||
+    (customer.email || '').toLowerCase().includes(term)
+  ));
+});
+
+$('backCustomers').addEventListener('click', () => {
+  showSection('customers');
 });
 
 document.querySelectorAll('[data-section]').forEach(button => {
   button.addEventListener('click', () => {
-    document.querySelectorAll('main section').forEach(section => {
-      section.classList.add('hidden');
-    });
-
-    document.getElementById(button.dataset.section).classList.remove('hidden');
+    showSection(button.dataset.section);
   });
 });
 
-document.getElementById('customerSearch').addEventListener('input', event => {
-  const search = event.target.value.toLowerCase();
-
-  showCustomers(customers.filter(customer =>
-    (customer.full_name || '').toLowerCase().includes(search) ||
-    (customer.username || '').toLowerCase().includes(search) ||
-    (customer.email || '').toLowerCase().includes(search)
-  ));
-});
-
-document.getElementById('logoutButton').addEventListener('click', async () => {
+$('logoutButton').addEventListener('click', async () => {
   await supabase.auth.signOut();
-  window.location.href = 'admin-login.html';
+  location.href = 'admin-login.html';
 });
 
 async function startAdminPanel() {
   const allowed = await verifyAdmin();
-
   if (!allowed) return;
 
   await loadCustomers();
@@ -216,3 +319,4 @@ async function startAdminPanel() {
 }
 
 startAdminPanel();
+  
