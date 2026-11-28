@@ -1,157 +1,146 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NEXTRADE Admin Panel</title>
-
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;
- background:#101827;
- color:white;
- font-family:Arial,sans-serif;
-}
-header{
- background:#172438;
- padding:18px;
- border-bottom:1px solid #30445d;
-}
-header h2{color:#38d9a9;margin:0}
-.container{padding:16px;max-width:1100px;margin:auto}
-.card{
- background:#1c2b40;
- padding:16px;
- border-radius:12px;
- margin:14px 0;
-}
-h3{color:#38d9a9;margin-top:0}
-input,select,textarea{
- width:100%;
- padding:13px;
- margin:8px 0 14px;
- border:1px solid #40536b;
- border-radius:8px;
- background:#101827;
- color:white;
- font-size:15px;
-}
-textarea{min-height:100px}
-button{
- padding:12px;
- border:0;
- border-radius:8px;
- background:#38d9a9;
- color:#101827;
- font-weight:bold;
- cursor:pointer;
-}
-.action{width:100%}
-.nav{
- display:grid;
- grid-template-columns:repeat(2,1fr);
- gap:8px;
- margin:15px 0;
-}
-.nav button{background:#263a52;color:white}
-.status{color:#aab8ca;font-size:14px}
-.item{
- background:#101827;
- border-radius:8px;
- padding:12px;
- margin:10px 0;
- overflow-wrap:anywhere; add balance deduct 
-}
-.hidden{display:none}
-@media(min-width:650px){
- .nav{grid-template-columns:repeat(4,1fr)}
-}
+body{margin:0;background:#101827;color:#fff;font-family:Arial}
+header{padding:18px;background:#172438}
+header h2{color:#38d9a9;margin:0 0 8px}
+nav{display:flex;gap:8px;flex-wrap:wrap;padding:14px;background:#172438}
+button{padding:12px;border:0;border-radius:7px;background:#38d9a9;color:#101827;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+main{padding:15px}
+section,.card{background:#1c2b40;padding:16px;border-radius:12px;margin-bottom:15px}
+.hidden{display:none!important}
+input,select,textarea{width:100%;padding:12px;margin:8px 0;background:#101827;color:white;border:1px solid #40536b;border-radius:7px}
+.item{background:#263950;padding:14px;border-radius:9px;margin:10px 0}
+h3{color:#38d9a9}
+.small{color:#aab8ca;font-size:13px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.danger{background:#ff7676}
+.secondary{background:#40536b;color:white}
 </style>
 </head>
-
 <body>
 
 <header>
- <h2>NEXTRADE ADMIN</h2>
- <p class="status">Owner Administration Panel</p>
+<h2>NEXTRADE ADMIN</h2>
+<p id="adminStatus">Checking admin access...</p>
 </header>
 
+<nav>
+<button data-section="dashboard">Dashboard</button>
+<button data-section="customers">Customers</button>
+<button data-section="orders">Orders</button>
+<button data-section="notifications">Notifications</button>
+<button data-section="referrals">Referrals</button>
+<button data-section="support">Support</button>
+<button data-section="history">Activity History</button>
+<button data-section="settings">Settings</button>
+<button id="logoutButton" class="danger">Logout</button>
+</nav>
+
+<main>
+
+<section id="dashboard">
+<h3>Dashboard</h3>
+<p>Welcome to NEXTRADE Admin Panel</p>
+<p id="dashboardSummary">Loading dashboard...</p>
+</section>
+
+<section id="customers" class="hidden">
+<h3>All Customers</h3>
+<input id="customerSearch" placeholder="Search name, username or email">
+<div id="customerList">Loading customers...</div>
+</section>
+
+<section id="customerDetails" class="hidden">
+<button id="backCustomers" class="secondary">← Back to Customers</button>
+<h3>Customer Details</h3>
+<div id="selectedCustomer"></div>
+
 <div class="card">
-  <h3>Customer Service</h3>
-  <p>Send a message to NEXTRADE Admin</p>
-
-  <textarea
-    id="supportMessage"
-    placeholder="Write your message here..."
-    rows="5"
-    style="width:100%;padding:12px;border-radius:8px;box-sizing:border-box;">
-  </textarea>
-
-  <button id="sendSupportMessage">
-    Send Message
-  </button>
-
-  <p id="supportStatus"></p>
-
-  <h3>My Support Messages</h3>
-  <div id="mySupportMessages">
-    Loading messages...
-  </div>
+<h3>Account Assistance</h3>
+<p class="small">Record approved, non-cash assistance and adjustments.</p>
+<label>Amount</label>
+<input id="assistanceAmount" type="number" min="0" step="0.01" placeholder="Enter amount">
+<div class="actions">
+<button id="addAssistance">Add Assistance Record</button>
+<button id="deductAdjustment" class="secondary">Record Deduction</button>
 </div>
- 
-<main class="container">
+<p id="assistanceStatus"></p>
+</div>
 
 <div class="card">
- <h3>Admin Dashboard</h3>
- <p id="adminStatus">Checking admin access...</p>
- <button id="logoutButton">Logout</button>
+<h3>Order Management</h3>
+<p id="customerOrderStatus">Loading order status...</p>
+<div class="actions">
+<button id="pauseOrders" class="danger">Pause Orders</button>
+<button id="resumeOrders">Resume Orders</button>
+</div>
 </div>
 
-<div class="nav">
- <button data-section="customers">Customers</button>
- <button data-section="orders">Orders</button>
- <button data-section="notifications">Notifications</button>
- <button data-section="referrals">Referrals</button>
+<div class="card">
+<h3>Send Notification</h3>
+<input id="customerNoticeTitle" placeholder="Notification title">
+<textarea id="customerNoticeMessage" rows="4" placeholder="Write notification..."></textarea>
+<button id="sendCustomerNotice">Send Notification</button>
+<p id="customerNoticeStatus"></p>
 </div>
 
-<section id="customers" class="card">
- <h3>Customers Management</h3>
- <input id="customerSearch" placeholder="Search customer">
- <div id="customerList">Loading customers...</div>
+<div class="card">
+<h3>Customer Order History</h3>
+<div id="customerOrders">Select a customer to load orders.</div>
+</div>
+
+<div class="card">
+<h3>Customer Activity</h3>
+<div id="customerActivity">Activity history will appear here.</div>
+</div>
 </section>
 
-<section id="orders" class="card hidden">
- <h3>Orders Management</h3>
- <div id="orderList">Loading orders...</div>
+<section id="orders" class="hidden">
+<h3>All Orders</h3>
+<div id="orderList">Loading orders...</div>
 </section>
 
-<section id="notifications" class="card hidden">
- <h3>Send Customer Notification</h3>
-
- <label>Select Customer</label>
- <select id="notifyCustomer">
-  <option value="">Loading customers...</option>
- </select>
-
- <label>Notification Title</label>
- <input id="notificationTitle" placeholder="Notification title">
-
- <label>Notification Message</label>
- <textarea id="notificationText" placeholder="Write notification message"></textarea>
-
- <button class="action" id="sendNotification">Send Notification</button>
- <p id="notificationStatus" class="status"></p>
+<section id="notifications" class="hidden">
+<h3>Send Notification</h3>
+<select id="notifyCustomer">
+<option value="">Select customer</option>
+</select>
+<input id="notificationTitle" placeholder="Notification title">
+<textarea id="notificationText" rows="4" placeholder="Write message..."></textarea>
+<button id="sendNotification">Send Notification</button>
+<p id="notificationStatus"></p>
 </section>
 
-<section id="referrals" class="card hidden">
- <h3>Referral Accounts</h3>
- <div id="referralList">Loading referral accounts...</div>
+<section id="referrals" class="hidden">
+<h3>Referral Management</h3>
+<div id="referralList">Loading referrals...</div>
+</section>
+
+<section id="support" class="hidden">
+<h3>Customer Support</h3>
+<div id="supportList">Loading support messages...</div>
+</section>
+
+<section id="history" class="hidden">
+<h3>Activity History</h3>
+<div id="activityList">Activity records will appear here.</div>
+</section>
+
+<section id="settings" class="hidden">
+<h3>Settings</h3>
+<p>Application settings</p>
 </section>
 
 </main>
 
 <script type="module" src="admin.js"></script>
-
 </body>
 </html>
