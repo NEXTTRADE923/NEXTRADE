@@ -2,26 +2,25 @@ import { supabase } from './supabase.js';
 
 const $ = id => document.getElementById(id);
 
-const adminStatus = $('adminStatus');
-const customerList = $('customerList');
-const orderList = $('orderList');
-const referralList = $('referralList');
-
 let customers = [];
 let selectedCustomer = null;
+
+function setText(id, message) {
+  const element = $(id);
+  if (element) element.textContent = message;
+}
 
 function showSection(id) {
   document.querySelectorAll('main section').forEach(section => {
     section.classList.add('hidden');
   });
-
   $(id)?.classList.remove('hidden');
 }
 
 async function verifyAdmin() {
-  try {
-    adminStatus.textContent = 'Checking admin access...';
+  setText('adminStatus', 'Checking admin access...');
 
+  try {
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
 
@@ -39,21 +38,24 @@ async function verifyAdmin() {
     if (adminError) throw adminError;
 
     if (!admin) {
-      adminStatus.textContent = 'Admin account not authorized';
+      setText('adminStatus', 'Admin account not authorized');
       return false;
     }
 
-    adminStatus.textContent = 'Admin access verified';
+    setText('adminStatus', 'Admin access verified');
     return true;
 
   } catch (error) {
-    adminStatus.textContent = 'Error: ' + error.message;
+    setText('adminStatus', 'Admin error: ' + error.message);
     return false;
   }
 }
 
 async function loadCustomers() {
-  customerList.textContent = 'Loading customers...';
+  const list = $('customerList');
+  if (!list) return;
+
+  list.textContent = 'Loading customers...';
 
   try {
     const { data, error } = await supabase
@@ -68,19 +70,21 @@ async function loadCustomers() {
     fillCustomerSelect();
     showReferrals();
 
-    $('dashboardSummary').textContent =
-      'Total customers: ' + customers.length;
+    setText('dashboardSummary', 'Total customers: ' + customers.length);
 
   } catch (error) {
-    customerList.textContent = 'Customer error: ' + error.message;
+    list.textContent = 'Customer error: ' + error.message;
   }
 }
 
 function showCustomers(list) {
-  customerList.innerHTML = '';
+  const box = $('customerList');
+  if (!box) return;
+
+  box.innerHTML = '';
 
   if (!list.length) {
-    customerList.textContent = 'No customers found.';
+    box.textContent = 'No customers found.';
     return;
   }
 
@@ -89,68 +93,71 @@ function showCustomers(list) {
     item.className = 'item';
 
     const name = document.createElement('h3');
-    name.textContent =
-      customer.full_name || customer.username || 'Customer';
-
-    const email = document.createElement('p');
-    email.textContent = 'Email: ' + (customer.email || '-');
+    name.textContent = customer.full_name || customer.username || 'Customer';
 
     const username = document.createElement('p');
     username.textContent = 'Username: ' + (customer.username || '-');
+
+    const email = document.createElement('p');
+    email.textContent = 'Email: ' + (customer.email || '-');
 
     const open = document.createElement('button');
     open.textContent = 'Open Customer';
     open.addEventListener('click', () => openCustomer(customer));
 
     item.append(name, username, email, open);
-    customerList.appendChild(item);
+    box.appendChild(item);
   });
 }
 
 function fillCustomerSelect() {
-  ['notifyCustomer'].forEach(id => {
-    const select = $(id);
-    if (!select) return;
+  const select = $('notifyCustomer');
+  if (!select) return;
 
-    select.innerHTML = '<option value="">Select customer</option>';
+  select.innerHTML = '<option value="">Select customer</option>';
 
-    customers.forEach(customer => {
-      const option = document.createElement('option');
-      option.value = customer.id;
-      option.textContent =
-        customer.username || customer.full_name || customer.id;
-      select.appendChild(option);
-    });
+  customers.forEach(customer => {
+    const option = document.createElement('option');
+    option.value = customer.id;
+    option.textContent =
+      customer.username || customer.full_name || 'Customer';
+    select.appendChild(option);
   });
 }
 
 async function openCustomer(customer) {
   selectedCustomer = customer;
-
   showSection('customerDetails');
 
-  $('selectedCustomer').innerHTML = '';
+  const box = $('selectedCustomer');
 
-  const fields = [
-    ['Name', customer.full_name],
-    ['Username', customer.username],
-    ['Email', customer.email],
-    ['Mobile', customer.mobile],
-    ['Referral Code', customer.referral_code],
-    ['Account ID', customer.id]
-  ];
+  if (box) {
+    box.innerHTML = '';
 
-  fields.forEach(([label, value]) => {
-    const p = document.createElement('p');
-    p.textContent = label + ': ' + (value || '-');
-    $('selectedCustomer').appendChild(p);
-  });
+    const fields = [
+      ['Name', customer.full_name],
+      ['Username', customer.username],
+      ['Email', customer.email],
+      ['Mobile', customer.mobile],
+      ['Referral Code', customer.referral_code],
+      ['Referred By', customer.referred_by],
+      ['Account ID', customer.id]
+    ];
+
+    fields.forEach(([label, value]) => {
+      const p = document.createElement('p');
+      p.textContent = label + ': ' + (value || '-');
+      box.appendChild(p);
+    });
+  }
 
   await loadCustomerOrders(customer.id);
 }
 
 async function loadCustomerOrders(userId) {
   const box = $('customerOrders');
+  if (!box) return;
+
   box.textContent = 'Loading orders...';
 
   try {
@@ -164,8 +171,9 @@ async function loadCustomerOrders(userId) {
 
     box.innerHTML = '';
 
-    if (!data || !data.length) {
+    if (!data || data.length === 0) {
       box.textContent = 'No orders found.';
+      setText('customerOrderStatus', 'Orders found: 0');
       return;
     }
 
@@ -178,8 +186,7 @@ async function loadCustomerOrders(userId) {
       box.appendChild(item);
     });
 
-    $('customerOrderStatus').textContent =
-      'Orders found: ' + data.length;
+    setText('customerOrderStatus', 'Orders found: ' + data.length);
 
   } catch (error) {
     box.textContent = 'Order error: ' + error.message;
@@ -187,7 +194,10 @@ async function loadCustomerOrders(userId) {
 }
 
 async function loadOrders() {
-  orderList.textContent = 'Loading orders...';
+  const box = $('orderList');
+  if (!box) return;
+
+  box.textContent = 'Loading orders...';
 
   try {
     const { data, error } = await supabase
@@ -197,10 +207,10 @@ async function loadOrders() {
 
     if (error) throw error;
 
-    orderList.innerHTML = '';
+    box.innerHTML = '';
 
-    if (!data || !data.length) {
-      orderList.textContent = 'No orders found.';
+    if (!data || data.length === 0) {
+      box.textContent = 'No orders found.';
       return;
     }
 
@@ -209,23 +219,26 @@ async function loadOrders() {
       item.className = 'item';
       item.textContent =
         'Order #' + order.id +
-        ' | Customer: ' + order.user_id +
+        ' | Customer ID: ' + order.user_id +
         ' | Status: ' + (order.order_status || '-');
-      orderList.appendChild(item);
+      box.appendChild(item);
     });
 
   } catch (error) {
-    orderList.textContent = 'Orders error: ' + error.message;
+    box.textContent = 'Orders error: ' + error.message;
   }
 }
 
 function showReferrals() {
-  referralList.innerHTML = '';
+  const box = $('referralList');
+  if (!box) return;
 
-  const referred = customers.filter(c => c.referred_by);
+  box.innerHTML = '';
+
+  const referred = customers.filter(customer => customer.referred_by);
 
   if (!referred.length) {
-    referralList.textContent = 'No referred accounts found.';
+    box.textContent = 'No referred accounts found.';
     return;
   }
 
@@ -234,18 +247,18 @@ function showReferrals() {
     item.className = 'item';
     item.textContent =
       (customer.username || customer.full_name || 'Customer') +
-      ' | Referred account ID: ' + customer.referred_by;
-    referralList.appendChild(item);
+      ' | Referred by: ' + customer.referred_by;
+    box.appendChild(item);
   });
 }
 
-async function sendNotice(userId, title, message, statusElement) {
+async function sendNotice(userId, title, message, statusId) {
   if (!userId || !title || !message) {
-    statusElement.textContent = 'Complete all fields.';
+    setText(statusId, 'Please complete all fields.');
     return;
   }
 
-  statusElement.textContent = 'Sending...';
+  setText(statusId, 'Sending notification...');
 
   try {
     const { error } = await supabase
@@ -258,44 +271,50 @@ async function sendNotice(userId, title, message, statusElement) {
 
     if (error) throw error;
 
-    statusElement.textContent = 'Notification sent successfully.';
+    setText(statusId, 'Notification sent successfully.');
 
   } catch (error) {
-    statusElement.textContent = 'Error: ' + error.message;
+    setText(statusId, 'Notification error: ' + error.message);
   }
 }
 
-$('sendNotification').addEventListener('click', async () => {
+$('sendNotification')?.addEventListener('click', async () => {
   await sendNotice(
-    $('notifyCustomer').value,
-    $('notificationTitle').value.trim(),
-    $('notificationText').value.trim(),
-    $('notificationStatus')
+    $('notifyCustomer')?.value,
+    $('notificationTitle')?.value.trim(),
+    $('notificationText')?.value.trim(),
+    'notificationStatus'
   );
 });
 
-$('sendCustomerNotice').addEventListener('click', async () => {
-  if (!selectedCustomer) return;
+$('sendCustomerNotice')?.addEventListener('click', async () => {
+  if (!selectedCustomer) {
+    setText('customerNoticeStatus', 'Select a customer first.');
+    return;
+  }
 
   await sendNotice(
     selectedCustomer.id,
-    $('customerNoticeTitle').value.trim(),
-    $('customerNoticeMessage').value.trim(),
-    $('customerNoticeStatus')
+    $('customerNoticeTitle')?.value.trim(),
+    $('customerNoticeMessage')?.value.trim(),
+    'customerNoticeStatus'
   );
 });
 
-$('customerSearch').addEventListener('input', event => {
-  const term = event.target.value.toLowerCase();
+$('customerSearch')?.addEventListener('input', event => {
+  const term = event.target.value.toLowerCase().trim();
 
-  showCustomers(customers.filter(customer =>
+  const filtered = customers.filter(customer =>
     (customer.full_name || '').toLowerCase().includes(term) ||
     (customer.username || '').toLowerCase().includes(term) ||
     (customer.email || '').toLowerCase().includes(term)
-  ));
+  );
+
+  showCustomers(filtered);
 });
 
-$('backCustomers').addEventListener('click', () => {
+$('backCustomers')?.addEventListener('click', () => {
+  selectedCustomer = null;
   showSection('customers');
 });
 
@@ -305,8 +324,14 @@ document.querySelectorAll('[data-section]').forEach(button => {
   });
 });
 
-$('logoutButton').addEventListener('click', async () => {
-  await supabase.auth.signOut();
+$('logoutButton')?.addEventListener('click', async () => {
+  const { error } = await supabase.auth.signOut();
+
+  if (error) {
+    setText('adminStatus', 'Logout error: ' + error.message);
+    return;
+  }
+
   location.href = 'admin-login.html';
 });
 
@@ -319,4 +344,4 @@ async function startAdminPanel() {
 }
 
 startAdminPanel();
-  
+
