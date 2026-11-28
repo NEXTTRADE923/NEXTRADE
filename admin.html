@@ -77,6 +77,29 @@ button{
  <p class="status">Owner Administration Panel</p>
 </header>
 
+<div class="card">
+  <h3>Customer Service</h3>
+  <p>Send a message to NEXTRADE Admin</p>
+
+  <textarea
+    id="supportMessage"
+    placeholder="Write your message here..."
+    rows="5"
+    style="width:100%;padding:12px;border-radius:8px;box-sizing:border-box;">
+  </textarea>
+
+  <button id="sendSupportMessage">
+    Send Message
+  </button>
+
+  <p id="supportStatus"></p>
+
+  <h3>My Support Messages</h3>
+  <div id="mySupportMessages">
+    Loading messages...
+  </div>
+</div>
+ 
 <main class="container">
 
 <div class="card">
