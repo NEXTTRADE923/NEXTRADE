@@ -1,3 +1,4 @@
+
 import { supabase } from './supabase.js';
 
 const $ = id => document.getElementById(id);
@@ -14,7 +15,14 @@ function showSection(id) {
   document.querySelectorAll('main section').forEach(section => {
     section.classList.add('hidden');
   });
+
   $(id)?.classList.remove('hidden');
+}
+
+function customerName(customer) {
+  return customer?.full_name ||
+    customer?.username ||
+    'Customer';
 }
 
 async function verifyAdmin() {
@@ -60,17 +68,30 @@ async function loadCustomers() {
   try {
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, full_name, username, email, mobile, referral_code, referred_by')
+      .select(`
+        id,
+        full_name,
+        username,
+        email,
+        mobile,
+        referral_code,
+        referred_by,
+        orders_paused
+      `)
       .order('full_name');
 
     if (error) throw error;
 
     customers = data || [];
+
     showCustomers(customers);
     fillCustomerSelect();
     showReferrals();
 
-    setText('dashboardSummary', 'Total customers: ' + customers.length);
+    setText(
+      'dashboardSummary',
+      'Total customers: ' + customers.length
+    );
 
   } catch (error) {
     list.textContent = 'Customer error: ' + error.message;
@@ -93,19 +114,26 @@ function showCustomers(list) {
     item.className = 'item';
 
     const name = document.createElement('h3');
-    name.textContent = customer.full_name || customer.username || 'Customer';
+    name.textContent = customerName(customer);
 
     const username = document.createElement('p');
-    username.textContent = 'Username: ' + (customer.username || '-');
+    username.textContent =
+      'Username: ' + (customer.username || '-');
 
     const email = document.createElement('p');
-    email.textContent = 'Email: ' + (customer.email || '-');
+    email.textContent =
+      'Email: ' + (customer.email || '-');
+
+    const status = document.createElement('p');
+    status.textContent = customer.orders_paused
+      ? 'Orders: Paused'
+      : 'Orders: Active';
 
     const open = document.createElement('button');
     open.textContent = 'Open Customer';
     open.addEventListener('click', () => openCustomer(customer));
 
-    item.append(name, username, email, open);
+    item.append(name, username, email, status, open);
     box.appendChild(item);
   });
 }
@@ -120,13 +148,16 @@ function fillCustomerSelect() {
     const option = document.createElement('option');
     option.value = customer.id;
     option.textContent =
-      customer.username || customer.full_name || 'Customer';
+      customerName(customer) +
+      ' (' + (customer.username || customer.email || 'Account') + ')';
+
     select.appendChild(option);
   });
 }
 
 async function openCustomer(customer) {
   selectedCustomer = customer;
+
   showSection('customerDetails');
 
   const box = $('selectedCustomer');
@@ -151,8 +182,89 @@ async function openCustomer(customer) {
     });
   }
 
+  showOrderPauseStatus();
   await loadCustomerOrders(customer.id);
 }
+
+function showOrderPauseStatus() {
+  if (!selectedCustomer) return;
+
+  const paused = selectedCustomer.orders_paused === true;
+
+  setText(
+    'customerOrderStatus',
+    paused ? 'Orders are currently PAUSED' : 'Orders are currently ACTIVE'
+  );
+
+  const pauseButton = $('pauseOrders');
+  const resumeButton = $('resumeOrders');
+
+  if (pauseButton) pauseButton.disabled = paused;
+  if (resumeButton) resumeButton.disabled = !paused;
+}
+
+async function setOrdersPaused(paused) {
+  if (!selectedCustomer) {
+    setText('customerOrderStatus', 'Select a customer first.');
+    return;
+  }
+
+  const pauseButton = $('pauseOrders');
+  const resumeButton = $('resumeOrders');
+
+  if (pauseButton) pauseButton.disabled = true;
+  if (resumeButton) resumeButton.disabled = true;
+
+  setText('customerOrderStatus', 'Saving order status...');
+
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ orders_paused: paused })
+      .eq('id', selectedCustomer.id)
+      .select('id, orders_paused')
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!data) {
+      throw new Error('No customer updated. Check admin permissions.');
+    }
+
+    selectedCustomer.orders_paused = data.orders_paused;
+
+    customers = customers.map(customer =>
+      customer.id === selectedCustomer.id
+        ? { ...customer, orders_paused: data.orders_paused }
+        : customer
+    );
+
+    showOrderPauseStatus();
+
+    setText(
+      'customerOrderStatus',
+      paused
+        ? 'Orders successfully paused for ' + customerName(selectedCustomer)
+        : 'Orders successfully resumed for ' + customerName(selectedCustomer)
+    );
+
+    showCustomers(customers);
+
+  } catch (error) {
+    setText('customerOrderStatus', 'Update error: ' + error.message);
+
+    if (pauseButton) pauseButton.disabled = false;
+    if (resumeButton) resumeButton.disabled = false;
+  }
+}
+
+$('pauseOrders')?.addEventListener('click', () => {
+  setOrdersPaused(true);
+});
+
+$('resumeOrders')?.addEventListener('click', () => {
+  setOrdersPaused(false);
+});
 
 async function loadCustomerOrders(userId) {
   const box = $('customerOrders');
@@ -173,20 +285,26 @@ async function loadCustomerOrders(userId) {
 
     if (!data || data.length === 0) {
       box.textContent = 'No orders found.';
-      setText('customerOrderStatus', 'Orders found: 0');
+      setText('customerOrderStatus',
+        selectedCustomer?.orders_paused
+          ? 'Orders are PAUSED. No orders found.'
+          : 'Orders are ACTIVE. No orders found.'
+      );
       return;
     }
 
     data.forEach(order => {
       const item = document.createElement('div');
       item.className = 'item';
+
       item.textContent =
         'Order #' + order.id +
         ' | Status: ' + (order.order_status || 'Not set');
+
       box.appendChild(item);
     });
 
-    setText('customerOrderStatus', 'Orders found: ' + data.length);
+    showOrderPauseStatus();
 
   } catch (error) {
     box.textContent = 'Order error: ' + error.message;
@@ -217,10 +335,12 @@ async function loadOrders() {
     data.forEach(order => {
       const item = document.createElement('div');
       item.className = 'item';
+
       item.textContent =
         'Order #' + order.id +
         ' | Customer ID: ' + order.user_id +
         ' | Status: ' + (order.order_status || '-');
+
       box.appendChild(item);
     });
 
@@ -245,9 +365,11 @@ function showReferrals() {
   referred.forEach(customer => {
     const item = document.createElement('div');
     item.className = 'item';
+
     item.textContent =
-      (customer.username || customer.full_name || 'Customer') +
+      customerName(customer) +
       ' | Referred by: ' + customer.referred_by;
+
     box.appendChild(item);
   });
 }
@@ -258,7 +380,12 @@ async function sendNotice(userId, title, message, statusId) {
     return;
   }
 
-  setText(statusId, 'Sending notification...');
+  const recipient = customers.find(c => c.id === userId);
+
+  setText(
+    statusId,
+    'Sending to: ' + customerName(recipient)
+  );
 
   try {
     const { error } = await supabase
@@ -271,7 +398,12 @@ async function sendNotice(userId, title, message, statusId) {
 
     if (error) throw error;
 
-    setText(statusId, 'Notification sent successfully.');
+    setText(
+      statusId,
+      'Notification sent successfully to ' +
+      customerName(recipient) +
+      ' (' + (recipient?.username || recipient?.email || 'Customer') + ')'
+    );
 
   } catch (error) {
     setText(statusId, 'Notification error: ' + error.message);
@@ -337,6 +469,7 @@ $('logoutButton')?.addEventListener('click', async () => {
 
 async function startAdminPanel() {
   const allowed = await verifyAdmin();
+
   if (!allowed) return;
 
   await loadCustomers();
@@ -344,4 +477,4 @@ async function startAdminPanel() {
 }
 
 startAdminPanel();
-
+        
