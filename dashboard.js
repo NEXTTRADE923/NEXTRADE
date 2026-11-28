@@ -54,6 +54,56 @@ async function loadDashboard() {
 document.getElementById('logout').addEventListener('click', async () => {
   await supabase.auth.signOut();
   window.location.href = 'login.html';
-});
+});async function loadNotifications() {
+  const box = document.getElementById('notifications');
+
+  try {
+    const { data: sessionData } =
+      await supabase.auth.getSession();
+
+    const user = sessionData.session?.user;
+
+    if (!user) {
+      box.textContent = 'Please login to view notifications.';
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('notifications')
+      .select('id, title, message, is_read')
+      .eq('user_id', user.id);
+
+    if (error) throw error;
+
+    box.innerHTML = '';
+
+    if (!data || data.length === 0) {
+      box.textContent = 'No new notifications.';
+      return;
+    }
+
+    data.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'card';
+
+      const heading = document.createElement('h3');
+      heading.textContent = item.title;
+
+      const message = document.createElement('p');
+      message.textContent = item.message;
+
+      card.appendChild(heading);
+      card.appendChild(message);
+
+      box.appendChild(card);
+    });
+
+  } catch (error) {
+    box.textContent = 'Unable to load notifications.';
+    console.error(error);
+  }
+}
+
+loadNotifications();
 
 loadDashboard();
