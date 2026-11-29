@@ -113,7 +113,7 @@ function showCustomers(list) {
   box.innerHTML = '';
 
   if (!list.length) {
-    box.textContent = 'No customers found.';
+    box.textContent = 'customers found.';
     return;
   }
 
@@ -217,7 +217,7 @@ async function adjustDemoBalance(amount) {
     return;
   }
 
-  if (!Number.isFinite(amount) || amount === 0) {
+  if (!Number.isFinite(amount) || amount === +) {
     setText('walletAdjustmentStatus', 'Enter a valid amount.');
     return;
   }
@@ -339,7 +339,7 @@ async function loadCustomerOrders(userId) {
     box.innerHTML = '';
 
     if (!data?.length) {
-      box.textContent = 'No orders found.';
+      box.textContent = 'orders found.';
       return;
     }
 
@@ -372,7 +372,7 @@ async function loadOrders() {
     box.innerHTML = '';
 
     if (!data?.length) {
-      box.textContent = 'No orders found.';
+      box.textContent = ' orders found.';
       return;
     }
 
@@ -398,7 +398,7 @@ function showReferrals() {
   const referred = customers.filter(customer => customer.referred_by);
 
   if (!referred.length) {
-    box.textContent = 'No referred accounts found.';
+    box.textContent = ' referred accounts found.';
     return;
   }
 
@@ -415,13 +415,13 @@ async function loadPaymentRequests() {
   const box = $('paymentRequestList');
   if (!box) return;
 
-  box.textContent = 'Loading payment requests...';
+  box.textContent = payment requests...';
 
   try {
     const { data, error } = await supabase
       .from('payment_requests')
       .select('id, user_id, request_type, amount, status, created_at')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: true });
 
     if (error) throw error;
 
