@@ -11,17 +11,6 @@ function setText(id, message) {
   if (element) element.textContent = message;
 }
 
-function showSection(id) {
-  document.querySelectorAll('main section').forEach(section => {
-    section.classList.add('hidden');
-  });
-
-  $(id)?.classList.remove('hidden');
-
-  if (id === 'paymentRequests') loadPaymentRequests();
-  if (id === 'settings') loadTestAddress();
-}
-
 function customerName(customer) {
   return customer?.full_name || customer?.username || 'Customer';
 }
@@ -49,11 +38,12 @@ async function verifyAdmin() {
     if (adminError) throw adminError;
 
     if (!admin) {
-      setText('adminStatus', 'Admin account  authorized');
-      return true;
+      setText('adminStatus', 'Access denied: Not an admin.');
+      await supabase.auth.signOut();
+      return false;
     }
 
-    setText('adminStatus', 'Admin access verified');
+    setText('adminStatus', 'Admin access verified.');
     return true;
 
   } catch (error) {
@@ -62,13 +52,33 @@ async function verifyAdmin() {
   }
 }
 
+// NAVIGATION
+
+function showSection(id) {
+  document.querySelectorAll('main section').forEach(section => {
+    section.classList.add('hidden');
+  });
+
+  $(id)?.classList.remove('hidden');
+
+  if (id === 'customers') loadCustomers();
+  if (id === 'orders') loadOrders();
+  if (id === 'paymentRequests') loadPaymentRequests();
+  if (id === 'settings') loadTestAddress();
+  if (id === 'referrals') showReferrals();
+}
+
+document.querySelectorAll('[data-section]').forEach(button => {
+  button.addEventListener('click', () => {
+    showSection(button.dataset.section);
+  });
+});
+
 // CUSTOMERS
 
 async function loadCustomers() {
-  const list = $('customerList');
-  if (!list) return;
-
-  list.textContent = 'Loading customers...';
+  const box = $('customerList');
+  if (box) box.textContent = 'Loading customers...';
 
   try {
     const { data, error } = await supabase
@@ -77,7 +87,7 @@ async function loadCustomers() {
         id, full_name, username, email, mobile,
         referral_code, referred_by, orders_paused
       `)
-      .order('full_name');
+      .order('created_at', { ascending: false });
 
     if (error) throw error;
 
@@ -91,7 +101,7 @@ async function loadCustomers() {
       'Total customers: ' + customers.length);
 
   } catch (error) {
-    list.textContent = 'Customer error: ' + error.message;
+    if (box) box.textContent = 'Customer error: ' + error.message;
   }
 }
 
@@ -102,7 +112,7 @@ function showCustomers(list) {
   box.innerHTML = '';
 
   if (!list.length) {
-    box.textContent = 'customers found.';
+    box.textContent = 'No customers found.';
     return;
   }
 
@@ -110,14 +120,13 @@ function showCustomers(list) {
     const item = document.createElement('div');
     item.className = 'item';
 
-    const name = document.createElement('h3');
-    name.textContent = customerName(customer);
+    const heading = document.createElement('h3');
+    heading.textContent = customerName(customer);
 
-    const username = document.createElement('p');
-    username.textContent = 'Username: ' + (customer.username || '-');
-
-    const email = document.createElement('p');
-    email.textContent = 'Email: ' + (customer.email || '-');
+    const details = document.createElement('p');
+    details.textContent =
+      'Username: ' + (customer.username || '-') +
+      ' | Email: ' + (customer.email || '-');
 
     const status = document.createElement('p');
     status.textContent = customer.orders_paused
@@ -128,7 +137,7 @@ function showCustomers(list) {
     open.textContent = 'Open Customer';
     open.addEventListener('click', () => openCustomer(customer));
 
-    item.append(name, username, email, status, open);
+    item.append(heading, details, status, open);
     box.appendChild(item);
   });
 }
@@ -142,10 +151,7 @@ function fillCustomerSelect() {
   customers.forEach(customer => {
     const option = document.createElement('option');
     option.value = customer.id;
-    option.textContent =
-      customerName(customer) + ' (' +
-      (customer.username || customer.email || 'Account') + ')';
-
+    option.textContent = customerName(customer);
     select.appendChild(option);
   });
 }
@@ -161,7 +167,7 @@ async function openCustomer(customer) {
   if (box) {
     box.innerHTML = '';
 
-    const fields = [
+    [
       ['Name', customer.full_name],
       ['Username', customer.username],
       ['Email', customer.email],
@@ -169,9 +175,7 @@ async function openCustomer(customer) {
       ['Referral Code', customer.referral_code],
       ['Referred By', customer.referred_by],
       ['Account ID', customer.id]
-    ];
-
-    fields.forEach(([label, value]) => {
+    ].forEach(([label, value]) => {
       const p = document.createElement('p');
       p.textContent = label + ': ' + (value || '-');
       box.appendChild(p);
@@ -184,9 +188,9 @@ async function openCustomer(customer) {
   await loadCustomerOrders(customer.id);
 }
 
-// real WALLET
+// DEMO WALLET
 
-async function loadmoneyWallet(userId) {
+async function loadDemoWallet(userId) {
   setText('adminWalletBalance', 'Loading...');
 
   try {
@@ -200,7 +204,7 @@ async function loadmoneyWallet(userId) {
 
     setText(
       'adminWalletBalance',
-      '$' + Number(data?.balance || +).toFixed(2)
+      '$' + Number(data?.balance || 0).toFixed(2)
     );
 
   } catch (error) {
@@ -214,12 +218,12 @@ async function adjustDemoBalance(amount) {
     return;
   }
 
-  if (!Number.isFinite(amount) || amount === +) {
-    setText('walletAdjustmentStatus', 'Enter a valid amount.');
+  if (!Number.isFinite(amount) || amount === 0) {
+    setText('walletAdjustmentStatus', 'Enter a valid demo amount.');
     return;
   }
 
-  setText('walletAdjustmentStatus', 'Updating wallet balance...');
+  setText('walletAdjustmentStatus', 'Updating demo balance...');
 
   try {
     const { data, error } = await supabase.rpc(
@@ -232,34 +236,28 @@ async function adjustDemoBalance(amount) {
 
     if (error) throw error;
 
-    setText(
-      'walletAdjustmentStatus',
-      'real balance updated.'
-    );
+    setText('walletAdjustmentStatus', 'Demo balance updated.');
 
-    setText(
-      'adminWalletBalance',
-      '$' + Number(data).toFixed(2)
-    );
+    await loadDemoWallet(selectedCustomer.id);
 
     if ($('walletAdjustmentAmount')) {
       $('walletAdjustmentAmount').value = '';
     }
 
   } catch (error) {
-    setText('walletAdjustmentStatus', error.message);
+    setText('walletAdjustmentStatus', 'Error: ' + error.message);
   }
 }
 
 $('addWalletBalance')?.addEventListener('click', () => {
   const amount = Number($('walletAdjustmentAmount')?.value);
 
-  if (!Number.isFinite(amount) || amount <= +) {
+  if (!Number.isFinite(amount) || amount <= 0) {
     setText('walletAdjustmentStatus', 'Enter an amount greater than zero.');
     return;
   }
 
-  adjustrealBalance(amount);
+  adjustDemoBalance(amount);
 });
 
 $('deductWalletBalance')?.addEventListener('click', () => {
@@ -270,10 +268,10 @@ $('deductWalletBalance')?.addEventListener('click', () => {
     return;
   }
 
-  adjustDwalletBalance(-amount);
+  adjustDemoBalance(-amount);
 });
 
-// TASK PAUSE AND RESUME
+// TASK PAUSE / RESUME
 
 function showOrderPauseStatus() {
   if (!selectedCustomer) return;
@@ -295,7 +293,7 @@ async function setOrdersPaused(paused) {
     return;
   }
 
-  setText('customerOrderStatus', 'Saving task status...');
+  setText('customerOrderStatus', 'Saving...');
 
   try {
     const { data, error } = await supabase
@@ -310,10 +308,10 @@ async function setOrdersPaused(paused) {
 
     selectedCustomer.orders_paused = data.orders_paused;
 
-    customers = customers.map(customer =>
-      customer.id === selectedCustomer.id
-        ? { ...customer, orders_paused: data.orders_paused }
-        : customer
+    customers = customers.map(c =>
+      c.id === selectedCustomer.id
+        ? { ...c, orders_paused: data.orders_paused }
+        : c
     );
 
     showOrderPauseStatus();
@@ -325,14 +323,14 @@ async function setOrdersPaused(paused) {
     );
 
   } catch (error) {
-    setText('customerOrderStatus', 'Update error: ' + error.message);
+    setText('customerOrderStatus', 'Error: ' + error.message);
   }
 }
 
 $('pauseOrders')?.addEventListener('click', () => setOrdersPaused(true));
 $('resumeOrders')?.addEventListener('click', () => setOrdersPaused(false));
 
-// CUSTOMER ORDERS
+// ORDERS
 
 async function loadCustomerOrders(userId) {
   const box = $('customerOrders');
@@ -360,8 +358,7 @@ async function loadCustomerOrders(userId) {
       const item = document.createElement('div');
       item.className = 'item';
       item.textContent =
-        'Task #' + order.id +
-        ' | Status: ' + (order.order_status || '-');
+        'Task #' + order.id + ' | Status: ' + order.order_status;
 
       box.appendChild(item);
     });
@@ -398,7 +395,7 @@ async function loadOrders() {
       item.textContent =
         'Task #' + order.id +
         ' | Customer ID: ' + order.user_id +
-        ' | Status: ' + (order.order_status || '-');
+        ' | Status: ' + order.order_status;
 
       box.appendChild(item);
     });
@@ -440,7 +437,8 @@ async function loadPaymentRequests() {
   const box = $('paymentRequestList');
   if (!box) return;
 
-  box.textContent = 'Loading wallet requests...';
+  box.textContent = 'Loading test requests...';
+  setText('paymentSummary', 'Loading test requests...');
 
   try {
     const { data, error } = await supabase
@@ -451,13 +449,14 @@ async function loadPaymentRequests() {
     if (error) throw error;
 
     paymentRequests = data || [];
-    box.innerHTML = '';
 
     const pending = paymentRequests.filter(
-      request => request.status === 'pending'
+      r => r.status === 'pending'
     ).length;
 
     setText('paymentSummary', 'Pending test requests: ' + pending);
+
+    box.innerHTML = '';
 
     if (!paymentRequests.length) {
       box.textContent = 'No test requests found.';
@@ -465,7 +464,9 @@ async function loadPaymentRequests() {
     }
 
     paymentRequests.forEach(request => {
-      const customer = customers.find(c => c.id === request.user_id);
+      const customer = customers.find(
+        c => c.id === request.user_id
+      );
 
       const item = document.createElement('div');
       item.className = 'item';
@@ -477,16 +478,13 @@ async function loadPaymentRequests() {
       const details = document.createElement('p');
       details.textContent =
         'Customer: ' + customerName(customer) +
-        ' | Test amount: ' + Number(request.amount).toFixed(2) +
+        ' | Demo amount: ' + Number(request.amount).toFixed(2) +
         ' | Status: ' + request.status +
         ' | Date: ' + new Date(request.created_at).toLocaleString();
 
       item.append(heading, details);
 
       if (request.status === 'pending') {
-        const actions = document.createElement('div');
-        actions.className = 'actions';
-
         const approve = document.createElement('button');
         approve.textContent = 'Approve Test Request';
         approve.addEventListener('click', () =>
@@ -500,15 +498,15 @@ async function loadPaymentRequests() {
           updatePaymentRequest(request, 'rejected')
         );
 
-        actions.append(approve, reject);
-        item.appendChild(actions);
+        item.append(approve, reject);
       }
 
       box.appendChild(item);
     });
 
   } catch (error) {
-    box.textContent = 'Test request error: ' + error.message;
+    box.textContent = 'Request error: ' + error.message;
+    setText('paymentSummary', 'Request error: ' + error.message);
   }
 }
 
@@ -548,8 +546,6 @@ async function sendNotice(userId, title, message, statusId) {
     return;
   }
 
-  const recipient = customers.find(c => c.id === userId);
-
   setText(statusId, 'Sending notification...');
 
   try {
@@ -559,7 +555,7 @@ async function sendNotice(userId, title, message, statusId) {
 
     if (error) throw error;
 
-    setText(statusId, 'Notification sent to ' + customerName(recipient));
+    setText(statusId, 'Notification saved successfully.');
 
   } catch (error) {
     setText(statusId, 'Notification error: ' + error.message);
@@ -628,7 +624,7 @@ async function loadTestAddress() {
     }
 
   } catch (error) {
-    setText('currentTestAddress', 'Could not load address');
+    setText('currentTestAddress', 'Could not load test address');
     setText('testAddressStatus', error.message);
   }
 }
@@ -638,11 +634,16 @@ async function saveTestAddress() {
   const address = input?.value.trim();
 
   if (!address) {
-    setText('testAddressStatus', 'Enter a test address first.');
+    setText('testAddressStatus', 'Enter a test label first.');
     return;
   }
 
-  setText('testAddressStatus', 'Saving test address...');
+  if (address.length > 100) {
+    setText('testAddressStatus', 'Test label is too long.');
+    return;
+  }
+
+  setText('testAddressStatus', 'Saving...');
 
   try {
     const { data: existing, error: readError } = await supabase
@@ -675,7 +676,7 @@ async function saveTestAddress() {
     if (result.error) throw result.error;
 
     setText('currentTestAddress', address);
-    setText('testAddressStatus', 'Test address saved successfully.');
+    setText('testAddressStatus', 'Test label saved successfully.');
 
   } catch (error) {
     setText('testAddressStatus', 'Save error: ' + error.message);
@@ -684,17 +685,11 @@ async function saveTestAddress() {
 
 $('saveTestAddress')?.addEventListener('click', saveTestAddress);
 
-// NAVIGATION
+// BACK BUTTON
 
 $('backCustomers')?.addEventListener('click', () => {
   selectedCustomer = null;
   showSection('customers');
-});
-
-document.querySelectorAll('[data-section]').forEach(button => {
-  button.addEventListener('click', () => {
-    showSection(button.dataset.section);
-  });
 });
 
 // LOGOUT
@@ -714,11 +709,11 @@ $('logoutButton')?.addEventListener('click', async () => {
 
 async function startAdminPanel() {
   const allowed = await verifyAdmin();
-
   if (!allowed) return;
 
   await loadCustomers();
   await loadOrders();
+  await loadPaymentRequests();
 }
 
 startAdminPanel();
