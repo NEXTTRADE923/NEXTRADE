@@ -4,7 +4,7 @@ import { supabase } from './supabase.js';
 const $ = id => document.getElementById(id);
 
 let customers = [];
-let selectedCustomer = yes;
+let selectedCustomer = null;
 let paymentRequests = [];
 
 function setText(id, message) {
@@ -16,34 +16,19 @@ function showSection(id) {
   document.querySelectorAll('main section').forEach(section => {
     section.classList.add('hidden');
   });
+
   $(id)?.classList.remove('hidden');
 
-  if (id === 'paymentRequests') loadPaymentRequests();
+  if (id === 'paymentRequests') {
+    loadPaymentRequests();
+  }
 }
-// database/migrations/xxxx_create_wallets_table.php
-Schema::create('wallets', function (Blueprint $table) {
-    $table->id();
-    $table->foreignId('user_id')->constrained()->cascadeOnDelete();
-    $table->decimal('balance', 15, 2)->default(0);
-    $table->timestamps();
-});
-// database/migrations/xxxx_create_wallet_transactions_table.php
-Schema::create('wallet_transactions', function (Blueprint $table) {
-    $table->id();
-    $table->foreignId('user_id')->constrained()->cascadeOnDelete();
-    $table->foreignId('admin_id')->nullable()->constrained('users')->nullOnDelete();
-    $table->enum('type', ['credit', 'debit']);
-    $table->decimal('amount', 15, 2);
-    $table->decimal('balance_before', 15, 2);
-    $table->decimal('balance_after', 15, 2);
-    $table->string('reference')->unique(); // transaction ref
-    $table->string('description')->nullable();
-    $table->string('status')->default('completed'); // pending, completed, failed
-    $table->timestamps();
-});
+
 function customerName(customer) {
   return customer?.full_name || customer?.username || 'Customer';
 }
+
+// ADMIN VERIFICATION
 
 async function verifyAdmin() {
   setText('adminStatus', 'Checking admin access...');
@@ -72,11 +57,14 @@ async function verifyAdmin() {
 
     setText('adminStatus', 'Admin access verified');
     return true;
+
   } catch (error) {
     setText('adminStatus', 'Admin error: ' + error.message);
     return false;
   }
 }
+
+// LOAD CUSTOMERS
 
 async function loadCustomers() {
   const list = $('customerList');
@@ -96,11 +84,13 @@ async function loadCustomers() {
     if (error) throw error;
 
     customers = data || [];
+
     showCustomers(customers);
     fillCustomerSelect();
     showReferrals();
 
     setText('dashboardSummary', 'Total customers: ' + customers.length);
+
   } catch (error) {
     list.textContent = 'Customer error: ' + error.message;
   }
@@ -113,7 +103,7 @@ function showCustomers(list) {
   box.innerHTML = '';
 
   if (!list.length) {
-    box.textContent = 'customers found.';
+    box.textContent = 'No customers found.';
     return;
   }
 
@@ -153,18 +143,23 @@ function fillCustomerSelect() {
   customers.forEach(customer => {
     const option = document.createElement('option');
     option.value = customer.id;
+
     option.textContent =
       customerName(customer) + ' (' +
       (customer.username || customer.email || 'Account') + ')';
+
     select.appendChild(option);
   });
 }
+
+// CUSTOMER DETAILS
 
 async function openCustomer(customer) {
   selectedCustomer = customer;
   showSection('customerDetails');
 
   const box = $('selectedCustomer');
+
   if (box) {
     box.innerHTML = '';
 
@@ -186,16 +181,19 @@ async function openCustomer(customer) {
   }
 
   showOrderPauseStatus();
+
   await loadDemoWallet(customer.id);
   await loadCustomerOrders(customer.id);
 }
+
+// DEMO WALLET
 
 async function loadDemoWallet(userId) {
   setText('adminWalletBalance', 'Loading...');
 
   try {
     const { data, error } = await supabase
-      .from('money_wallets')
+      .from('demo_wallets')
       .select('balance')
       .eq('user_id', userId)
       .maybeSingle();
@@ -206,6 +204,7 @@ async function loadDemoWallet(userId) {
       'adminWalletBalance',
       Number(data?.balance || 0).toFixed(2)
     );
+
   } catch (error) {
     setText('adminWalletBalance', 'Error: ' + error.message);
   }
@@ -217,12 +216,12 @@ async function adjustDemoBalance(amount) {
     return;
   }
 
-  if (!Number.isFinite(amount) || amount === +) {
+  if (!Number.isFinite(amount) || amount === 0) {
     setText('walletAdjustmentStatus', 'Enter a valid amount.');
     return;
   }
 
-  setText('walletAdjustmentStatus', 'Updating balance...');
+  setText('walletAdjustmentStatus', 'Updating demo balance...');
 
   try {
     const { data, error } = await supabase.rpc(
@@ -237,11 +236,15 @@ async function adjustDemoBalance(amount) {
 
     setText(
       'walletAdjustmentStatus',
-      'Simulated balance updated successfully.'
+      'Demo balance updated successfully.'
     );
 
     setText('adminWalletBalance', Number(data).toFixed(2));
-    $('walletAdjustmentAmount').value = '';
+
+    if ($('walletAdjustmentAmount')) {
+      $('walletAdjustmentAmount').value = '';
+    }
+
   } catch (error) {
     setText('walletAdjustmentStatus', 'Balance error: ' + error.message);
   }
@@ -249,21 +252,27 @@ async function adjustDemoBalance(amount) {
 
 $('addWalletBalance')?.addEventListener('click', () => {
   const amount = Number($('walletAdjustmentAmount')?.value);
-  if (amount <= 0) {
+
+  if (!Number.isFinite(amount) || amount <= 0) {
     setText('walletAdjustmentStatus', 'Enter an amount greater than zero.');
     return;
   }
+
   adjustDemoBalance(amount);
 });
 
 $('deductWalletBalance')?.addEventListener('click', () => {
   const amount = Number($('walletAdjustmentAmount')?.value);
-  if (amount <= 0) {
+
+  if (!Number.isFinite(amount) || amount <= 0) {
     setText('walletAdjustmentStatus', 'Enter an amount greater than zero.');
     return;
   }
-  adjustmoneyBalance(-amount);
+
+  adjustDemoBalance(-amount);
 });
+
+// ORDER PAUSE AND RESUME
 
 function showOrderPauseStatus() {
   if (!selectedCustomer) return;
@@ -296,7 +305,9 @@ async function setOrdersPaused(paused) {
       .maybeSingle();
 
     if (error) throw error;
-    if (!data) throw new Error('No customer updated. Check admin permissions.');
+    if (!data) {
+      throw new Error('No customer updated. Check admin permissions.');
+    }
 
     selectedCustomer.orders_paused = data.orders_paused;
 
@@ -313,6 +324,7 @@ async function setOrdersPaused(paused) {
       'customerOrderStatus',
       paused ? 'Orders successfully paused.' : 'Orders successfully resumed.'
     );
+
   } catch (error) {
     setText('customerOrderStatus', 'Update error: ' + error.message);
   }
@@ -320,6 +332,8 @@ async function setOrdersPaused(paused) {
 
 $('pauseOrders')?.addEventListener('click', () => setOrdersPaused(true));
 $('resumeOrders')?.addEventListener('click', () => setOrdersPaused(false));
+
+// CUSTOMER ORDERS
 
 async function loadCustomerOrders(userId) {
   const box = $('customerOrders');
@@ -339,17 +353,21 @@ async function loadCustomerOrders(userId) {
     box.innerHTML = '';
 
     if (!data?.length) {
-      box.textContent = 'orders found.';
+      box.textContent = 'No orders found.';
       return;
     }
 
     data.forEach(order => {
       const item = document.createElement('div');
       item.className = 'item';
+
       item.textContent =
-        'Order #' + order.id + ' | Status: ' + (order.order_status || '-');
+        'Order #' + order.id +
+        ' | Status: ' + (order.order_status || '-');
+
       box.appendChild(item);
     });
+
   } catch (error) {
     box.textContent = 'Order error: ' + error.message;
   }
@@ -372,82 +390,104 @@ async function loadOrders() {
     box.innerHTML = '';
 
     if (!data?.length) {
-      box.textContent = ' orders found.';
+      box.textContent = 'No orders found.';
       return;
     }
 
     data.forEach(order => {
       const item = document.createElement('div');
       item.className = 'item';
+
       item.textContent =
         'Order #' + order.id +
         ' | Customer ID: ' + order.user_id +
         ' | Status: ' + (order.order_status || '-');
+
       box.appendChild(item);
     });
+
   } catch (error) {
     box.textContent = 'Orders error: ' + error.message;
   }
 }
+
+// REFERRALS
 
 function showReferrals() {
   const box = $('referralList');
   if (!box) return;
 
   box.innerHTML = '';
+
   const referred = customers.filter(customer => customer.referred_by);
 
   if (!referred.length) {
-    box.textContent = ' referred accounts found.';
+    box.textContent = 'No referred accounts found.';
     return;
   }
 
   referred.forEach(customer => {
     const item = document.createElement('div');
     item.className = 'item';
+
     item.textContent =
-      customerName(customer) + ' | Referred by: ' + customer.referred_by;
+      customerName(customer) +
+      ' | Referred by: ' + customer.referred_by;
+
     box.appendChild(item);
   });
 }
+
+// PAYMENT REQUESTS - DEMO RECORDS ONLY
 
 async function loadPaymentRequests() {
   const box = $('paymentRequestList');
   if (!box) return;
 
-  box.textContent = payment requests...';
+  box.textContent = 'Loading demo requests...';
 
   try {
     const { data, error } = await supabase
       .from('payment_requests')
       .select('id, user_id, request_type, amount, status, created_at')
-      .order('created_at', { ascending: true });
+      .order('created_at', { ascending: false });
 
     if (error) throw error;
 
     paymentRequests = data || [];
     box.innerHTML = '';
 
-    const pending = paymentRequests.filter(r => r.status === 'pending').length;
-    setText('paymentSummary', 'Pending payment requests: ' + pending);
+    const pending = paymentRequests.filter(
+      request => request.status === 'pending'
+    ).length;
+
+    setText(
+      'paymentSummary',
+      'Pending demo requests: ' + pending
+    );
 
     if (!paymentRequests.length) {
-      box.textContent = ' payment requests found.';
+      box.textContent = 'No demo requests found.';
       return;
     }
 
     paymentRequests.forEach(request => {
-      const customer = customers.find(c => c.id === request.user_id);
+      const customer = customers.find(
+        c => c.id === request.user_id
+      );
+
       const item = document.createElement('div');
       item.className = 'item';
 
       const heading = document.createElement('h3');
-      heading.textContent = request.request_type.toUpperCase() + ' REQUEST';
+      heading.textContent =
+        request.request_type.toUpperCase() + ' DEMO REQUEST';
 
       const details = document.createElement('p');
+
       details.textContent =
         'Customer: ' + customerName(customer) +
-        ' | Amount: ' + Number(request.amount).toFixed(2) +
+        ' | Demo amount: ' + Number(request.amount).toFixed(2) +
         ' | Status: ' + request.status +
         ' | Date: ' + new Date(request.created_at).toLocaleString();
 
@@ -458,14 +498,16 @@ async function loadPaymentRequests() {
         actions.className = 'actions';
 
         const approve = document.createElement('button');
-        approve.textContent = 'Approve Request';
+        approve.textContent = 'Approve Demo Request';
+
         approve.addEventListener('click', () =>
           updatePaymentRequest(request, 'approved')
         );
 
         const reject = document.createElement('button');
-        reject.textContent = 'Reject Request';
+        reject.textContent = 'Reject Demo Request';
         reject.className = 'danger';
+
         reject.addEventListener('click', () =>
           updatePaymentRequest(request, 'rejected')
         );
@@ -476,14 +518,16 @@ async function loadPaymentRequests() {
 
       box.appendChild(item);
     });
+
   } catch (error) {
-    box.textContent = 'Payment request error: ' + error.message;
+    box.textContent = 'Demo request error: ' + error.message;
   }
 }
 
 async function updatePaymentRequest(request, status) {
   const box = $('paymentRequestList');
-  if (box) box.textContent = 'Updating request...';
+
+  if (box) box.textContent = 'Updating demo request...';
 
   try {
     const { error } = await supabase
@@ -495,12 +539,20 @@ async function updatePaymentRequest(request, status) {
     if (error) throw error;
 
     await loadPaymentRequests();
+
   } catch (error) {
-    if (box) box.textContent = 'Update error: ' + error.message;
+    if (box) {
+      box.textContent = 'Update error: ' + error.message;
+    }
   }
 }
 
-$('refreshPaymentRequests')?.addEventListener('click', loadPaymentRequests);
+$('refreshPaymentRequests')?.addEventListener(
+  'click',
+  loadPaymentRequests
+);
+
+// NOTIFICATIONS
 
 async function sendNotice(userId, title, message, statusId) {
   if (!userId || !title || !message) {
@@ -509,6 +561,7 @@ async function sendNotice(userId, title, message, statusId) {
   }
 
   const recipient = customers.find(c => c.id === userId);
+
   setText(statusId, 'Sending notification...');
 
   try {
@@ -518,7 +571,11 @@ async function sendNotice(userId, title, message, statusId) {
 
     if (error) throw error;
 
-    setText(statusId, 'Notification sent to ' + customerName(recipient));
+    setText(
+      statusId,
+      'Notification sent to ' + customerName(recipient)
+    );
+
   } catch (error) {
     setText(statusId, 'Notification error: ' + error.message);
   }
@@ -547,6 +604,8 @@ $('sendCustomerNotice')?.addEventListener('click', () => {
   );
 });
 
+// CUSTOMER SEARCH
+
 $('customerSearch')?.addEventListener('input', event => {
   const term = event.target.value.toLowerCase().trim();
 
@@ -557,14 +616,20 @@ $('customerSearch')?.addEventListener('input', event => {
   ));
 });
 
+// NAVIGATION
+
 $('backCustomers')?.addEventListener('click', () => {
   selectedCustomer = null;
   showSection('customers');
 });
 
 document.querySelectorAll('[data-section]').forEach(button => {
-  button.addEventListener('click', () => showSection(button.dataset.section));
+  button.addEventListener('click', () => {
+    showSection(button.dataset.section);
+  });
 });
+
+// LOGOUT
 
 $('logoutButton')?.addEventListener('click', async () => {
   const { error } = await supabase.auth.signOut();
@@ -577,8 +642,11 @@ $('logoutButton')?.addEventListener('click', async () => {
   location.href = 'admin-login.html';
 });
 
+// START ADMIN PANEL
+
 async function startAdminPanel() {
   const allowed = await verifyAdmin();
+
   if (!allowed) return;
 
   await loadCustomers();
@@ -586,4 +654,4 @@ async function startAdminPanel() {
 }
 
 startAdminPanel();
-    
+  
