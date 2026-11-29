@@ -3,39 +3,85 @@
 <html lang="en">
 <head>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NEXTRADE Grab Orders</title>
+<title>NEXTRADE Customer Dashboard</title>
 <style>
-body{background:#101827;color:white;font-family:Arial;padding:20px}
-.box{background:#26364c;padding:18px;border-radius:12px;margin:15px 0}
-.order{background:#101827;padding:15px;border-radius:10px;margin:12px 0}
-button{width:100%;padding:14px;background:#38d9a9;border:0;border-radius:8px;font-weight:bold}
-a{color:#38d9a9}
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:white;font-family:Arial}
+header{background:#18263a;padding:20px}
+h1{color:#38d9a9;margin:0}
+main{padding:16px;max-width:650px;margin:auto}
+.card{background:#26364c;padding:18px;margin:13px 0;border-radius:12px}
+.label{color:#aab8ca;font-size:14px}
+.value{font-size:25px;font-weight:bold;margin-top:8px}
+a{color:#38d9a9;text-decoration:none}
+.links a{display:block;padding:13px;background:#18263a;margin-top:9px;border-radius:8px}
+button{padding:12px 20px;background:#38d9a9;border:0;border-radius:8px;font-weight:bold}
 small{color:#aab8ca}
 </style>
 </head>
 <body>
+
+<header>
 <h1>NEXTRADE</h1>
-<h2>Grab Order</h2>
+<p>Customer Dashboard</p>
+</header>
 
-<div class="box">
-<h3>Available  Order</h3>
-<div class="order">
-<p>Order Amount: <b id="amount">Rs. 5,000</b></p>
-<p>Deposit Required: <b>Rs. 0</b></p>
-<p>Estimated Profit: <b id="profit">Rs. 250</b></p>
-<small>Demo values only. No real payment or earnings.</small>
-</div>
-<button id="grab">Grab  Order</button>
-<p id="status"></p>
+<main>
+
+<div class="card">
+<div class="label">Simulated USD Wallet</div>
+<div class="value" id="wallet">$0.00</div>
+<small>Practice balance — no cash value</small>
 </div>
 
-<div class="box">
-<h3>My Orders</h3>
-<p id="total">Completed: 0</p>
-<div id="orderList">No orders yet</div>
+<div class="card">
+<div class="label">My Orders</div>
+<div class="value" id="orders">0</div>
 </div>
 
-<p><a href="dashboard.html">Back to Dashboard</a></p>
-<script type="module" src="orders.js"></script>
+<div class="card">
+<div class="label">VIP Level</div>
+<div class="value" id="vip">VIP 1</div>
+</div>
+
+<div class="card">
+<div class="label">Completed Orders</div>
+<div class="value" id="completedOrders">0</div>
+</div>
+
+<div class="card">
+<div class="label">Remaining Orders</div>
+<div class="value" id="remainingOrders">0</div>
+</div>
+
+<div class="card">
+<h3>My Notifications</h3>
+<div id="notifications">Loading...</div>
+</div>
+
+<div class="card links">
+<h3>My Account</h3>
+<a href="orders.html">Grab Practice Tasks</a>
+<a href="referral.html">Invite Friends</a>
+<a href="profile.html">My Profile</a>
+<a href="orders.html">Order History</a>
+</div>
+
+<div class="card">
+<h3>Support</h3>
+<textarea id="supportMessage" placeholder="Write your message..." style="width:100%;padding:12px;border-radius:8px"></textarea>
+<br><br>
+<button id="sendSupportMessage">Send Message</button>
+<p id="supportStatus"></p>
+<div id="mySupportMessages"></div>
+</div>
+
+<div class="card">
+<button id="logout">Logout</button>
+</div>
+
+</main>
+
+<script type="module" src="dashboard.js"></script>
 </body>
 </html>
