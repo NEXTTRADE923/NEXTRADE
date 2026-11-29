@@ -1,4 +1,4 @@
-u<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -41,9 +41,15 @@ button{
   background:#38d9a9;
   border:0;
   font-weight:bold;
+  cursor:pointer;
 }
 
 a{color:#38d9a9}
+
+#referralStatus{
+  color:#38d9a9;
+  font-size:13px;
+}
 </style>
 </head>
 
@@ -77,6 +83,14 @@ type="password"
 placeholder="Login Password"
 required>
 
+<input
+id="referralCode"
+name="referralCode"
+placeholder="Invite / Referral Code"
+autocomplete="off">
+
+<p id="referralStatus"></p>
+
 <button type="submit">Create Account</button>
 
 </form>
@@ -87,7 +101,19 @@ required>
 
 </div>
 
+<script>
+const params = new URLSearchParams(window.location.search);
+const referral = params.get('ref');
+
+if (referral) {
+  document.getElementById('referralCode').value = referral;
+  document.getElementById('referralStatus').textContent =
+    'Invite code filled from referral link';
+}
+</script>
+
 <script type="module" src="register.js"></script>
 
-</body><script type="module" src="register.js"></script>
+</body>
 </html>
+
