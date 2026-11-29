@@ -1,33 +1,39 @@
-
 import { supabase } from './supabase.js';
 
 const $ = id => document.getElementById(id);
 
 let currentUser = null;
-let platformAddress = '';
 
 async function initWallet() {
   try {
-    const { data: sessionData, error: sessionError } =
+    const { data, error } =
       await supabase.auth.getSession();
 
-    if (sessionError) throw sessionError;
+    if (error) throw error;
 
-    currentUser = sessionData.session?.user;
+    currentUser = data.session?.user;
 
     if (!currentUser) {
       window.location.href = 'login.html';
       return;
     }
 
-    await loadBalance();
-    await loadPlatformAddress();
-    await loadCustomerAddress();
+    await Promise.all([
+      loadBalance(),
+      loadPlatformAddress(),
+      loadCustomerAddress()
+    ]);
 
   } catch (error) {
-    console.error(error);
-    $('balance').textContent = 'Unable to load';
+    console.error('Wallet error:', error);
+    setText('balance', 'Unable to load');
+    setText('platformAddress', 'Unable to load test address');
   }
+}
+
+function setText(id, value) {
+  const element = $(id);
+  if (element) element.textContent = value;
 }
 
 async function loadBalance() {
@@ -39,15 +45,24 @@ async function loadBalance() {
 
   if (error) throw error;
 
-  $('balance').textContent =
-    '$' + Number(data?.balance || 0).toFixed(2);
+  const balance = Number(data?.balance || 0);
+
+  setText('balance', '$' + balance.toFixed(2));
 }
 
 async function loadPlatformAddress() {
-  // Public test address is configured by admin.
-  // Replace this lookup after creating the admin settings table.
-  $('platformAddress').textContent =
-    'ADMIN TEST ADDRESS NOT CONFIGURED';
+  const { data, error } = await supabase
+    .from('platform_settings')
+    .select('setting_value')
+    .eq('setting_key', 'trc20_test_address')
+    .maybeSingle();
+
+  if (error) throw error;
+
+  setText(
+    'platformAddress',
+    data?.setting_value || 'No test address configured'
+  );
 }
 
 async function loadCustomerAddress() {
@@ -57,55 +72,56 @@ async function loadCustomerAddress() {
     .eq('id', currentUser.id)
     .maybeSingle();
 
-  if (error) {
-    if (error.code === '42703') return;
-    throw error;
-  }
+  if (error) throw error;
 
-  $('customerWallet').value =
-    data?.test_wallet_address || '';
+  const input = $('customerWallet');
+
+  if (input) {
+    input.value = data?.test_wallet_address || '';
+  }
 }
 
 async function copyAddress() {
-  const address = $('platformAddress').textContent.trim();
+  const address = $('platformAddress')?.textContent.trim();
 
-  if (!address || address.includes('NOT CONFIGURED')) {
-    $('copyStatus').textContent =
-      'Admin has not configured a test address.';
+  if (
+    !address ||
+    address === 'No test address configured' ||
+    address === 'Unable to load test address'
+  ) {
+    setText('copyStatus', 'No test address available.');
     return;
   }
 
   try {
     await navigator.clipboard.writeText(address);
-    $('copyStatus').textContent = 'Test address copied.';
-  } catch {
-    $('copyStatus').textContent = 'Copy unavailable.';
+    setText('copyStatus', 'Test address copied.');
+  } catch (error) {
+    setText('copyStatus', 'Copy unavailable.');
   }
 }
 
 async function saveWallet() {
-  const address = $('customerWallet').value.trim();
+  const address = $('customerWallet')?.value.trim();
 
   if (!address) {
-    $('walletStatus').textContent =
-      'Enter a test address first.';
+    setText('walletStatus', 'Enter a test address.');
     return;
   }
 
-  // This field stores a test address only.
   const { error } = await supabase
     .from('profiles')
-    .update({ test_wallet_address: address })
+    .update({
+      test_wallet_address: address
+    })
     .eq('id', currentUser.id);
 
   if (error) {
-    $('walletStatus').textContent =
-      'Could not save: ' + error.message;
+    setText('walletStatus', error.message);
     return;
   }
 
-  $('walletStatus').textContent =
-    'Test address saved successfully.';
+  setText('walletStatus', 'Test address saved successfully.');
 }
 
 async function createTestRequest(type) {
@@ -115,10 +131,11 @@ async function createTestRequest(type) {
   const statusId =
     type === 'deposit' ? 'depositStatus' : 'withdrawStatus';
 
-  const amount = Number($(inputId).value);
+  const input = $(inputId);
+  const amount = Number(input?.value);
 
   if (!Number.isFinite(amount) || amount <= 0) {
-    $(statusId).textContent = 'Enter a valid test amount.';
+    setText(statusId, 'Enter a valid test amount.');
     return;
   }
 
@@ -132,19 +149,26 @@ async function createTestRequest(type) {
     });
 
   if (error) {
-    $(statusId).textContent = error.message;
+    setText(statusId, 'Request error: ' + error.message);
     return;
   }
 
-  $(statusId).textContent =
-    'Test request recorded. No funds were transferred.';
+  setText(
+    statusId,
+    'Test request saved. No money was transferred.'
+  );
 
-  $(inputId).value = '';
+  input.value = '';
 }
 
 window.copyAddress = copyAddress;
 window.saveWallet = saveWallet;
-window.demoDeposit = () => createTestRequest('deposit');
-window.demoWithdraw = () => createTestRequest('withdrawal');
+
+window.demoDeposit = () =>
+  createTestRequest('deposit');
+
+window.demoWithdraw = () =>
+  createTestRequest('withdrawal');
 
 initWallet();
+
