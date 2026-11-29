@@ -18,7 +18,7 @@ main{padding:15px}
 section,.card{background:#1c2b40;padding:16px;border-radius:12px;margin-bottom:15px}
 .hidden{display:none!important}
 input,select,textarea{width:100%;padding:12px;margin:8px 0;background:#101827;color:white;border:1px solid #40536b;border-radius:7px}
-.item{background:#263950;padding:14px;border-radius:9px;margin:10px 0}
+.item{background:#263950;padding:14px;border-radius:9px;margin:10px 0;overflow-wrap:anywhere}
 h3{color:#38d9a9}
 .small{color:#aab8ca;font-size:13px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -41,6 +41,7 @@ h3{color:#38d9a9}
 <button data-section="dashboard">Dashboard</button>
 <button data-section="customers">Customers</button>
 <button data-section="orders">Orders</button>
+<button data-section="paymentRequests">Payment Requests</button>
 <button data-section="notifications">Notifications</button>
 <button data-section="referrals">Referrals</button>
 <button data-section="support">Support</button>
@@ -55,6 +56,7 @@ h3{color:#38d9a9}
 <h3>Dashboard</h3>
 <p>Welcome to NEXTRADE Admin Panel</p>
 <p id="dashboardSummary">Loading dashboard...</p>
+<p id="paymentSummary">Loading payment requests...</p>
 </section>
 
 <section id="customers" class="hidden">
@@ -69,6 +71,19 @@ h3{color:#38d9a9}
 
 <h3>Customer Details</h3>
 <div id="selectedCustomer"></div>
+
+<div class="card">
+<h3>Simulated Wallet Management</h3>
+<p class="small">Testing balance only. This is real money and cannot be redeemed for cash.</p>
+<p>Current balance: <strong id="adminWalletBalance">Loading...</strong></p>
+<label>Amount to add or deduct</label>
+<input id="walletAdjustmentAmount" type="number" min="0.01" step="0.01" placeholder="Enter amount">
+<div class="actions">
+<button id="addWalletBalance">Add Balance</button>
+<button id="deductWalletBalance" class="danger">Deduct Simulated Balance</button>
+</div>
+<p id="walletAdjustmentStatus"></p>
+</div>
 
 <div class="card">
 <h3>Account Assistance</h3>
@@ -88,19 +103,13 @@ h3{color:#38d9a9}
 
 <div class="progress-box">
 <h3>Private Admin Task Progress</h3>
-
 <p class="progress-label">Completed Orders</p>
 <div id="adminCompletedOrders" class="progress-number">Not loaded</div>
-
 <p class="progress-label">Total Target</p>
 <div id="adminTotalTarget" class="progress-number">Not set</div>
-
 <p class="progress-label">Remaining Orders</p>
 <div id="adminRemainingOrders" class="progress-number">Not calculated</div>
-
-<p class="small">
-This progress information is for Admin only.
-</p>
+<p class="small">This progress information is for Admin only.</p>
 </div>
 
 <div class="actions">
@@ -132,6 +141,13 @@ This progress information is for Admin only.
 <section id="orders" class="hidden">
 <h3>All Orders</h3>
 <div id="orderList">Loading orders...</div>
+</section>
+
+<section id="paymentRequests" class="hidden">
+<h3>Payment Requests</h3>
+<p class="small">Simulated testing requests only. real money is transferred.</p>
+<button id="refreshPaymentRequests" class="secondary">Refresh Requests</button>
+<div id="paymentRequestList">Loading requests...</div>
 </section>
 
 <section id="notifications" class="hidden">
