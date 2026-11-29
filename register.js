@@ -3,6 +3,16 @@ import { supabase } from './supabase.js';
 
 const form = document.getElementById('registerForm');
 
+const referralInput = document.getElementById('referralCode');
+
+// Referral link se code automatically fill karo
+const params = new URLSearchParams(window.location.search);
+const urlReferral = params.get('ref');
+
+if (urlReferral && referralInput) {
+  referralInput.value = urlReferral.trim();
+}
+
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
 
@@ -12,8 +22,9 @@ form.addEventListener('submit', async (e) => {
   const username = document.getElementById('username').value.trim();
   const password = document.getElementById('password').value;
 
-  const params = new URLSearchParams(window.location.search);
-  const referred_code = params.get('ref') || null;
+  // URL ya manually entered field se referral code
+  const referred_code =
+    referralInput?.value.trim().toUpperCase() || null;
 
   const button = form.querySelector('button');
   button.disabled = true;
