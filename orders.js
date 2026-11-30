@@ -1,17 +1,34 @@
 import { supabase } from './supabase.js';
 
-const grabButton = document.getElementById('grab');
-const status = document.getElementById('status');
-const orderList = document.getElementById('orderList');
-const total = document.getElementById('total');
+const $ = id => document.getElementById(id);
+
+const grabButton = $('grab');
+const statusBox = $('status');
+const orderList = $('orderList');
+const totalBox = $('total');
 
 let currentUser = null;
-let ordersPaused = false;
+let isPaused = false;
+let isBusy = false;
+
+function showStatus(message) {
+  if (statusBox) statusBox.textContent = message;
+}
+
+function updateButton() {
+  if (!grabButton) return;
+
+  grabButton.disabled = isPaused || isBusy;
+  grabButton.textContent = isPaused
+    ? 'Paused by Admin'
+    : isBusy
+      ? 'Please wait...'
+      : 'Grab Practice Task';
+}
 
 async function loadOrders() {
   try {
-    status.textContent = 'Loading account...';
-    grabButton.disabled = true;
+    showStatus('Loading account...');
 
     const { data: sessionData, error: sessionError } =
       await supabase.auth.getSession();
@@ -25,52 +42,112 @@ async function loadOrders() {
       return;
     }
 
-    const { data: profile, error } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select('id, username, referral_code, referred_by, orders_paused')
+      .select('id, vip_level, orders_paused, completed_orders, assigned_orders, task_target')
       .eq('id', currentUser.id)
-      .maybeSingle();
+      .single();
+
+    if (profileError) throw profileError;
+
+    isPaused = profile.orders_paused === true;
+
+    const { data: orders, error: ordersError } = await supabase
+      .from('orders')
+      .select('id, order_status, created_at')
+      .eq('user_id', currentUser.id)
+      .order('created_at', { ascending: false });
+
+    if (ordersError) throw ordersError;
+
+    const completed = (orders || []).filter(
+      order => order.order_status === 'completed'
+    ).length;
+
+    if (totalBox) {
+      totalBox.textContent = `Completed: ${completed}`;
+    }
+
+    if (orderList) {
+      orderList.replaceChildren();
+
+      if (!orders?.length) {
+        orderList.textContent = 'No practice tasks yet';
+      } else {
+        orders.forEach(order => {
+          const item = document.createElement('div');
+          item.textContent =
+            `Practice task - ${order.order_status || 'pending'}`;
+          orderList.appendChild(item);
+        });
+      }
+    }
+
+    showStatus(
+      isPaused
+        ? 'Practice tasks paused by Admin'
+        : `Account connected | VIP ${profile.vip_level}`
+    );
+
+    updateButton();
+
+  } catch (error) {
+    console.error('Orders loading error:', error);
+    showStatus(error.message || 'Unable to load practice tasks');
+    if (grabButton) grabButton.disabled = true;
+  }
+}
+
+async function grabPracticeTask() {
+  if (!currentUser || isPaused || isBusy) return;
+
+  try {
+    isBusy = true;
+    updateButton();
+    showStatus('Creating practice task...');
+
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('orders_paused')
+      .eq('id', currentUser.id)
+      .single();
+
+    if (profileError) throw profileError;
+
+    if (profile.orders_paused) {
+      isPaused = true;
+      throw new Error('Practice tasks paused by Admin');
+    }
+
+    const { data, error } = await supabase
+      .from('orders')
+      .insert({
+        user_id: currentUser.id,
+        order_status: 'pending',
+        order_amount: 0,
+        actual_profit: 0
+      })
+      .select('id, order_status, created_at')
+      .single();
 
     if (error) throw error;
 
-    if (!profile) {
-      throw new Error('Customer profile not found');
-    }
+    showStatus('Practice task saved successfully');
 
-    ordersPaused = profile.orders_paused === true;
-
-    orderList.textContent = 'No tasks assigned yet';
-    total.textContent = 'Completed: 0';
-
-    updateGrabButton();
+    await loadOrders();
 
   } catch (error) {
-    status.textContent = error.message;
-    grabButton.disabled = true;
-    console.error('Task loading error:', error);
+    console.error('Practice task error:', error);
+    showStatus(error.message || 'Could not save practice task');
+  } finally {
+    isBusy = false;
+    updateButton();
   }
 }
 
-function updateGrabButton() {
-  if (ordersPaused) {
-    status.textContent = 'Tasks are paused by Admin';
-    grabButton.disabled = true;
-    grabButton.textContent = 'Paused by Admin';
-  } else {
-    status.textContent = 'Account connected successfully';
-    grabButton.disabled = false;
-    grabButton.textContent = 'Grab Task';
-  }
+if (grabButton) {
+  grabButton.addEventListener('click', grabPracticeTask);
 }
-
-grabButton.addEventListener('click', () => {
-  if (ordersPaused) {
-    status.textContent = 'Tasks are paused by Admin';
-    return;
-  }
-
-  status.textContent = 'Task assignment is not configured yet.';
-});
 
 loadOrders();
 
