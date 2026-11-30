@@ -7,112 +7,26 @@
 
 <style>
 *{box-sizing:border-box}
-
-body{
-  margin:0;
-  background:#101827;
-  color:white;
-  font-family:Arial,sans-serif;
-}
-
-header{
-  padding:18px;
-  background:#172438;
-}
-
-header h2{
-  color:#38d9a9;
-  margin:0 0 8px;
-}
-
-nav{
-  display:flex;
-  gap:8px;
-  flex-wrap:wrap;
-  padding:14px;
-  background:#172438;
-}
-
-button{
-  padding:12px;
-  border:0;
-  border-radius:7px;
-  background:#38d9a9;
-  color:#101827;
-  font-weight:bold;
-  cursor:pointer;
-}
-
+body{margin:0;background:#101827;color:white;font-family:Arial,sans-serif}
+header{padding:18px;background:#172438}
+header h2{color:#38d9a9;margin:0 0 8px}
+nav{display:flex;gap:8px;flex-wrap:wrap;padding:14px;background:#172438}
+button{padding:12px;border:0;border-radius:7px;background:#38d9a9;color:#101827;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.5}
-
 main{padding:15px}
-
-section,.card{
-  background:#1c2b40;
-  padding:16px;
-  border-radius:12px;
-  margin-bottom:15px;
-}
-
+section,.card{background:#1c2b40;padding:16px;border-radius:12px;margin-bottom:15px}
 .hidden{display:none!important}
-
-input,select,textarea{
-  width:100%;
-  padding:12px;
-  margin:8px 0;
-  background:#101827;
-  color:white;
-  border:1px solid #40536b;
-  border-radius:7px;
-}
-
-.item{
-  background:#263950;
-  padding:14px;
-  border-radius:9px;
-  margin:10px 0;
-  overflow-wrap:anywhere;
-}
-
+input,select,textarea{width:100%;padding:12px;margin:8px 0;background:#101827;color:white;border:1px solid #40536b;border-radius:7px}
+.item{background:#263950;padding:14px;border-radius:9px;margin:10px 0;overflow-wrap:anywhere}
 h3{color:#38d9a9}
-
-.small{
-  color:#aab8ca;
-  font-size:13px;
-}
-
-.actions{
-  display:flex;
-  gap:8px;
-  flex-wrap:wrap;
-  margin-top:12px;
-}
-
+.small{color:#aab8ca;font-size:13px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .danger{background:#ff7676}
 .secondary{background:#40536b;color:white}
-
-.progress-box{
-  background:#263950;
-  padding:14px;
-  border-radius:9px;
-  margin-top:12px;
-}
-
-.progress-number{
-  font-size:25px;
-  font-weight:bold;
-  color:#38d9a9;
-}
-
-.progress-label{
-  font-size:13px;
-  color:#aab8ca;
-}
-
-.status{
-  overflow-wrap:anywhere;
-  color:#38d9a9;
-}
+.progress-box{background:#263950;padding:14px;border-radius:9px;margin-top:12px}
+.progress-number{font-size:25px;font-weight:bold;color:#38d9a9}
+.progress-label{font-size:13px;color:#aab8ca}
+.status{overflow-wrap:anywhere;color:#38d9a9}
 </style>
 </head>
 
@@ -126,8 +40,8 @@ h3{color:#38d9a9}
 <nav>
   <button data-section="dashboard">Dashboard</button>
   <button data-section="customers">Customers</button>
-  <button data-section="orders">Orders</button>
-  <button data-section="paymentRequests">Payment Requests</button>
+  <button data-section="orders">Practice Tasks</button>
+  <button data-section="paymentRequests">Test Requests</button>
   <button data-section="notifications">Notifications</button>
   <button data-section="referrals">Referrals</button>
   <button data-section="support">Support</button>
@@ -142,7 +56,7 @@ h3{color:#38d9a9}
   <h3>Dashboard</h3>
   <p>Welcome to NEXTRADE Admin Panel</p>
   <p id="dashboardSummary">Loading dashboard...</p>
-  <p id="paymentSummary">Loading payment requests...</p>
+  <p id="paymentSummary">Loading test requests...</p>
 </section>
 
 <section id="customers" class="hidden">
@@ -157,6 +71,32 @@ h3{color:#38d9a9}
 
   <h3>Customer Details</h3>
   <div id="selectedCustomer"></div>
+
+  <div class="card">
+    <h3>VIP Management</h3>
+    <p class="small">Assign a practice level and practice task target to this customer. These levels have no cash value.</p>
+
+    <label>VIP Level</label>
+    <select id="vipLevelSelect">
+      <option value="1">VIP 1</option>
+      <option value="2">VIP 2</option>
+      <option value="3">VIP 3</option>
+      <option value="4">VIP 4</option>
+      <option value="5">VIP 5</option>
+    </select>
+
+    <label>Practice Task Target</label>
+    <select id="vipTaskTarget">
+      <option value="50">50 practice tasks</option>
+      <option value="60">60 practice tasks</option>
+      <option value="70">70 practice tasks</option>
+      <option value="80">80 practice tasks</option>
+      <option value="90">90 practice tasks</option>
+    </select>
+
+    <button id="saveVipSettings">Save VIP Settings</button>
+    <p id="vipSettingsStatus" class="status"></p>
+  </div>
 
   <div class="card">
     <h3>Simulated Wallet Management</h3>
@@ -195,7 +135,7 @@ h3{color:#38d9a9}
       <div id="adminTotalTarget" class="progress-number">Not set</div>
       <p class="progress-label">Remaining Tasks</p>
       <div id="adminRemainingOrders" class="progress-number">Not calculated</div>
-      <p class="small">Admin-only progress information.</p>
+      <p class="small">Admin-only practice progress information.</p>
     </div>
 
     <div class="actions">
@@ -230,8 +170,8 @@ h3{color:#38d9a9}
 </section>
 
 <section id="paymentRequests" class="hidden">
-  <h3>Payment Test Requests</h3>
-  <p class="small">These are simulated records only. No real money is transferred.</p>
+  <h3>Test Requests</h3>
+  <p class="small">Simulated records only. No real money is transferred.</p>
   <button id="refreshPaymentRequests" class="secondary">Refresh Requests</button>
   <div id="paymentRequestList">Loading requests...</div>
 </section>
@@ -266,24 +206,13 @@ h3{color:#38d9a9}
   <h3>Admin Settings</h3>
 
   <div class="card">
-    <h3>Platform Test Address</h3>
-    <p class="small">
-      Enter a test-only address for display in the customer practice page.
-      Do not use this field for real crypto transfers.
-    </p>
-
-    <label>Current Test Address</label>
+    <h3>Platform Test Label</h3>
+    <p class="small">Test display only. Not for real crypto transfers.</p>
+    <label>Current Test Label</label>
     <p id="currentTestAddress">Loading...</p>
-
-    <label>New Test Address</label>
-    <input
-      id="adminTestAddress"
-      type="text"
-      placeholder="Enter test address"
-      autocomplete="off"
-    >
-
-    <button id="saveTestAddress">Save Test Address</button>
+    <label>New Test Label</label>
+    <input id="adminTestAddress" type="text" placeholder="Enter test label" autocomplete="off">
+    <button id="saveTestAddress">Save Test Label</button>
     <p id="testAddressStatus" class="status"></p>
   </div>
 
@@ -301,5 +230,5 @@ h3{color:#38d9a9}
 <script type="module" src="admin.js"></script>
 
 </body>
-        </html>
+</html>
 
