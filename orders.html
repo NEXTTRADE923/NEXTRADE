@@ -1,9 +1,9 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NEXTRADE Customer Dashboard</title>
+<title>NEXTRADE Practice Tasks</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101827;color:white;font-family:Arial}
@@ -13,75 +13,45 @@ main{padding:16px;max-width:650px;margin:auto}
 .card{background:#26364c;padding:18px;margin:13px 0;border-radius:12px}
 .label{color:#aab8ca;font-size:14px}
 .value{font-size:25px;font-weight:bold;margin-top:8px}
+button{width:100%;padding:15px;background:#38d9a9;border:0;border-radius:8px;font-size:16px;font-weight:bold}
+button:disabled{opacity:.5}
+#status{color:#38d9a9}
 a{color:#38d9a9;text-decoration:none}
-.links a{display:block;padding:13px;background:#18263a;margin-top:9px;border-radius:8px}
-button{padding:12px 20px;background:#38d9a9;border:0;border-radius:8px;font-weight:bold}
-small{color:#aab8ca}
 </style>
 </head>
 <body>
-
 <header>
 <h1>NEXTRADE</h1>
-<p>Customer Dashboard</p>
+<p>Practice Tasks</p>
 </header>
 
 <main>
-
 <div class="card">
-<div class="label">Simulated USD Wallet</div>
-<div class="value" id="wallet">$0.00</div>
-<small>Practice balance — no cash value</small>
+<div class="label">Your VIP Level</div>
+<div class="value" id="vip">Loading...</div>
 </div>
 
 <div class="card">
-<div class="label">My Orders</div>
-<div class="value" id="orders">0</div>
+<div class="label">Completed Practice Tasks</div>
+<div class="value" id="total">0</div>
 </div>
 
 <div class="card">
-<div class="label">VIP Level</div>
-<div class="value" id="vip">VIP 1</div>
+<div class="label">Practice Task History</div>
+<div id="orderList">Loading...</div>
 </div>
 
 <div class="card">
-<div class="label">Completed Orders</div>
-<div class="value" id="completedOrders">0</div>
+<button id="grab" type="button">Grab Practice Task</button>
+<p id="status">Connecting...</p>
 </div>
 
 <div class="card">
-<div class="label">Remaining Orders</div>
-<div class="value" id="remainingOrders">0</div>
+<a href="dashboard.html">← Back to Dashboard</a>
 </div>
-
-<div class="card">
-<h3>My Notifications</h3>
-<div id="notifications">Loading...</div>
-</div>
-
-<div class="card links">
-<h3>My Account</h3>
-<a href="orders.html">Grab Practice Tasks</a>
-<a href="referral.html">Invite Friends</a>
-<a href="profile.html">My Profile</a>
-<a href="orders.html">Order History</a>
-</div>
-
-<div class="card">
-<h3>Support</h3>
-<textarea id="supportMessage" placeholder="Write your message..." style="width:100%;padding:12px;border-radius:8px"></textarea>
-<br><br>
-<button id="sendSupportMessage">Send Message</button>
-<p id="supportStatus"></p>
-<div id="mySupportMessages"></div>
-</div>
-
-<div class="card">
-<button id="logout">Logout</button>
-</div>
-
 </main>
 
-<script type="module" src="dashboard.js"></script>
+<script type="module" src="orders.js"></script>
 </body>
 </html>
+
