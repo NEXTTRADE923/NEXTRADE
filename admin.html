@@ -1,10 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NEXTRADE Admin Panel</title>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101827;color:white;font-family:Arial,sans-serif}
@@ -12,7 +12,7 @@ header{padding:18px;background:#172438}
 header h2{color:#38d9a9;margin:0 0 8px}
 nav{display:flex;gap:8px;flex-wrap:wrap;padding:14px;background:#172438}
 button{padding:12px;border:0;border-radius:7px;background:#38d9a9;color:#101827;font-weight:bold;cursor:pointer}
-button:disabled{opacity:.5}
+button:disabled{opacity:.5;cursor:not-allowed}
 main{padding:15px}
 section,.card{background:#1c2b40;padding:16px;border-radius:12px;margin-bottom:15px}
 .hidden{display:none!important}
@@ -29,7 +29,6 @@ h3{color:#38d9a9}
 .status{overflow-wrap:anywhere;color:#38d9a9}
 </style>
 </head>
-
 <body>
 
 <header>
@@ -66,16 +65,13 @@ h3{color:#38d9a9}
 </section>
 
 <section id="customerDetails" class="hidden">
-
   <button id="backCustomers" class="secondary">← Back to Customers</button>
-
   <h3>Customer Details</h3>
   <div id="selectedCustomer"></div>
 
   <div class="card">
     <h3>VIP Management</h3>
-    <p class="small">Assign a practice level and practice task target to this customer. These levels have no cash value.</p>
-
+    <p class="small">Practice level and private admin task target. No cash value.</p>
     <label>VIP Level</label>
     <select id="vipLevelSelect">
       <option value="1">VIP 1</option>
@@ -84,49 +80,28 @@ h3{color:#38d9a9}
       <option value="4">VIP 4</option>
       <option value="5">VIP 5</option>
     </select>
-
     <label>Practice Task Target</label>
-    <select id="vipTaskTarget">
-      <option value="50">50 practice tasks</option>
-      <option value="60">60 practice tasks</option>
-      <option value="70">70 practice tasks</option>
-      <option value="80">80 practice tasks</option>
-      <option value="90">90 practice tasks</option>
-    </select>
-
+    <input id="vipTaskTarget" type="number" min="0" max="1000000" step="1" value="0" placeholder="Enter any whole number">
     <button id="saveVipSettings">Save VIP Settings</button>
     <p id="vipSettingsStatus" class="status"></p>
   </div>
 
   <div class="card">
     <h3>Simulated Wallet Management</h3>
-    <p class="small">Practice balance only. No cash value or withdrawal.</p>
+    <p class="small">Practice balance only. No cash value, transfer or withdrawal.</p>
     <p>Current balance: <strong id="adminWalletBalance">Loading...</strong></p>
-    <label>Amount to add or deduct</label>
-    <input id="walletAdjustmentAmount" type="number" min="0.01" step="0.01" placeholder="Enter amount">
+    <label>Practice points to add or deduct</label>
+    <input id="walletAdjustmentAmount" type="number" min="0.01" step="0.01" placeholder="Enter points">
     <div class="actions">
-      <button id="addWalletBalance">Add Simulated Balance</button>
-      <button id="deductWalletBalance" class="danger">Deduct Simulated Balance</button>
+      <button id="addWalletBalance">Add Simulated Points</button>
+      <button id="deductWalletBalance" class="danger">Deduct Simulated Points</button>
     </div>
     <p id="walletAdjustmentStatus" class="status"></p>
   </div>
 
   <div class="card">
-    <h3>Account Assistance Records</h3>
-    <p class="small">Non-cash practice records only.</p>
-    <label>Amount</label>
-    <input id="assistanceAmount" type="number" min="0" step="0.01" placeholder="Enter amount">
-    <div class="actions">
-      <button id="addAssistance">Add Assistance Record</button>
-      <button id="deductAdjustment" class="secondary">Record Deduction</button>
-    </div>
-    <p id="assistanceStatus"></p>
-  </div>
-
-  <div class="card">
     <h3>Task Management</h3>
     <p id="customerOrderStatus">Loading task status...</p>
-
     <div class="progress-box">
       <h3>Private Admin Task Progress</h3>
       <p class="progress-label">Completed Tasks</p>
@@ -137,7 +112,6 @@ h3{color:#38d9a9}
       <div id="adminRemainingOrders" class="progress-number">Not calculated</div>
       <p class="small">Admin-only practice progress information.</p>
     </div>
-
     <div class="actions">
       <button id="pauseOrders" class="danger">Pause Tasks</button>
       <button id="resumeOrders">Resume Tasks</button>
@@ -149,19 +123,13 @@ h3{color:#38d9a9}
     <input id="customerNoticeTitle" placeholder="Notification title">
     <textarea id="customerNoticeMessage" rows="4" placeholder="Write notification..."></textarea>
     <button id="sendCustomerNotice">Send Notification</button>
-    <p id="customerNoticeStatus"></p>
+    <p id="customerNoticeStatus" class="status"></p>
   </div>
 
   <div class="card">
     <h3>Customer Task History</h3>
     <div id="customerOrders">Select a customer to load tasks.</div>
   </div>
-
-  <div class="card">
-    <h3>Customer Activity</h3>
-    <div id="customerActivity">Activity history will appear here.</div>
-  </div>
-
 </section>
 
 <section id="orders" class="hidden">
@@ -184,7 +152,7 @@ h3{color:#38d9a9}
   <input id="notificationTitle" placeholder="Notification title">
   <textarea id="notificationText" rows="4" placeholder="Write message..."></textarea>
   <button id="sendNotification">Send Notification</button>
-  <p id="notificationStatus"></p>
+  <p id="notificationStatus" class="status"></p>
 </section>
 
 <section id="referrals" class="hidden">
@@ -194,20 +162,20 @@ h3{color:#38d9a9}
 
 <section id="support" class="hidden">
   <h3>Customer Support</h3>
-  <div id="supportList">Loading support messages...</div>
+  <div id="supportList">Support messages will appear here.</div>
 </section>
 
 <section id="history" class="hidden">
   <h3>Activity History</h3>
-  <div id="activityList">Activity records will appear here.</div>
+  <p class="small">This page displays available practice task records.</p>
+  <div id="activityList">Loading activity...</div>
 </section>
 
 <section id="settings" class="hidden">
   <h3>Admin Settings</h3>
-
   <div class="card">
     <h3>Platform Test Label</h3>
-    <p class="small">Test display only. Not for real crypto transfers.</p>
+    <p class="small">Test display only. Not for real transfers.</p>
     <label>Current Test Label</label>
     <p id="currentTestAddress">Loading...</p>
     <label>New Test Label</label>
@@ -215,20 +183,16 @@ h3{color:#38d9a9}
     <button id="saveTestAddress">Save Test Label</button>
     <p id="testAddressStatus" class="status"></p>
   </div>
-
   <div class="card">
     <h3>Application Information</h3>
     <p class="small">NEXTRADE practice platform settings.</p>
     <p>Wallet: Simulated only</p>
     <p>Tasks: Practice only</p>
-    <p>Payments: Test requests only</p>
+    <p>Requests: Test records only</p>
   </div>
 </section>
 
 </main>
-
 <script type="module" src="admin.js"></script>
-
 </body>
 </html>
-
