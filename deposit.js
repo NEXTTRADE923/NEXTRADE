@@ -1,13 +1,18 @@
+
 import { supabase } from './supabase.js';
 
 const $ = id => document.getElementById(id);
 
 let currentUser = null;
 
-async function initWallet() {
+function setText(id, value) {
+  const element = $(id);
+  if (element) element.textContent = value;
+}
+
+async function initDashboard() {
   try {
-    const { data, error } =
-      await supabase.auth.getSession();
+    const { data, error } = await supabase.auth.getSession();
 
     if (error) throw error;
 
@@ -19,24 +24,96 @@ async function initWallet() {
     }
 
     await Promise.all([
-      loadBalance(),
-      loadPlatformAddress(),
-      loadCustomerAddress()
+      loadCustomerData(),
+      loadNotifications(),
+      loadrealWallet()
     ]);
 
   } catch (error) {
-    console.error('Wallet error:', error);
-    setText('balance', 'Unable to load');
-    setText('platformAddress', 'Unable to load test address');
+    console.error('Dashboard error:', error);
+    setText('vip', 'Unable to load');
+    setText('grabbingOrders', 'Unable to load');
+    setText('completedOrders', 'Unable to load');
+    setText('commission', 'Unable to load');
+    setText('wallet', 'Unable to load');
   }
 }
 
-function setText(id, value) {
-  const element = $(id);
-  if (element) element.textContent = value;
+async function loadCustomerData() {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select(`
+      vip_level,
+      assigned_orders,
+      completed_orders
+    `)
+    .eq('id', currentUser.id)
+    .maybeSingle();
+
+  if (error) throw error;
+
+  if (!data) {
+    setText('vip', 'Not assigned');
+    setText('grabbingOrders', '0');
+    setText('completedOrders', '0');
+    setText('commission', '$0.00');
+    return;
+  }
+
+  const vip = data.vip_level ?? 1;
+  const assigned = Number(data.assigned_orders || 0);
+  const completed = Number(data.completed_orders || 0);
+
+  setText(
+    'vip',
+    String(vip).toUpperCase().startsWith('VIP')
+      ? vip
+      : 'VIP ' + vip
+  );
+
+  setText('grabbingOrders', assigned);
+  setText('completedOrders', completed);
+
+  // Demo-only display; no cash or payout.
+  setText('commission', '$0.00');
 }
 
-async function loadBalance() {
+async function loadNotifications() {
+  const container = $('notifications');
+  if (!container) return;
+
+  const { data, error } = await supabase
+    .from('notifications')
+    .select('title, message, created_at')
+    .eq('user_id', currentUser.id)
+    .order('created_at', { ascending: false })
+    .limit(10);
+
+  if (error) throw error;
+
+  if (!data || data.length === 0) {
+    container.textContent = 'No notifications yet.';
+    return;
+  }
+
+  container.replaceChildren();
+
+  data.forEach(item => {
+    const box = document.createElement('div');
+    box.className = 'card';
+
+    const title = document.createElement('strong');
+    title.textContent = item.title || 'Notification';
+
+    const message = document.createElement('p');
+    message.textContent = item.message || '';
+
+    box.append(title, message);
+    container.appendChild(box);
+  });
+}
+
+async function loadDemoWallet() {
   const { data, error } = await supabase
     .from('demo_wallets')
     .select('balance')
@@ -46,129 +123,20 @@ async function loadBalance() {
   if (error) throw error;
 
   const balance = Number(data?.balance || 0);
-
-  setText('balance', '$' + balance.toFixed(2));
+  setText('wallet', '$' + balance.toFixed(2) + ' (Demo)');
 }
 
-async function loadPlatformAddress() {
-  const { data, error } = await supabase
-    .from('platform_settings')
-    .select('setting_value')
-    .eq('setting_key', 'trc20_test_address')
-    .maybeSingle();
-
-  if (error) throw error;
-
-  setText(
-    'platformAddress',
-    data?.setting_value || 'No test address configured'
-  );
-}
-
-async function loadCustomerAddress() {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('test_wallet_address')
-    .eq('id', currentUser.id)
-    .maybeSingle();
-
-  if (error) throw error;
-
-  const input = $('customerWallet');
-
-  if (input) {
-    input.value = data?.test_wallet_address || '';
-  }
-}
-
-async function copyAddress() {
-  const address = $('platformAddress')?.textContent.trim();
-
-  if (
-    !address ||
-    address === 'No test address configured' ||
-    address === 'Unable to load test address'
-  ) {
-    setText('copyStatus', 'No test address available.');
-    return;
-  }
-
-  try {
-    await navigator.clipboard.writeText(address);
-    setText('copyStatus', 'Test address copied.');
-  } catch (error) {
-    setText('copyStatus', 'Copy unavailable.');
-  }
-}
-
-async function saveWallet() {
-  const address = $('customerWallet')?.value.trim();
-
-  if (!address) {
-    setText('walletStatus', 'Enter a test address.');
-    return;
-  }
-
-  const { error } = await supabase
-    .from('profiles')
-    .update({
-      test_wallet_address: address
-    })
-    .eq('id', currentUser.id);
+async function logout() {
+  const { error } = await supabase.auth.signOut();
 
   if (error) {
-    setText('walletStatus', error.message);
+    alert('Logout failed: ' + error.message);
     return;
   }
 
-  setText('walletStatus', 'Test address saved successfully.');
+  window.location.href = 'login.html';
 }
 
-async function createTestRequest(type) {
-  const inputId =
-    type === 'deposit' ? 'depositAmount' : 'withdrawAmount';
+$('logout')?.addEventListener('click', logout);
 
-  const statusId =
-    type === 'deposit' ? 'depositStatus' : 'withdrawStatus';
-
-  const input = $(inputId);
-  const amount = Number(input?.value);
-
-  if (!Number.isFinite(amount) || amount <= 0) {
-    setText(statusId, 'Enter a valid test amount.');
-    return;
-  }
-
-  const { error } = await supabase
-    .from('payment_requests')
-    .insert({
-      user_id: currentUser.id,
-      request_type: type,
-      amount,
-      status: 'pending'
-    });
-
-  if (error) {
-    setText(statusId, 'Request error: ' + error.message);
-    return;
-  }
-
-  setText(
-    statusId,
-    'Test request saved. No money was transferred.'
-  );
-
-  input.value = '';
-}
-
-window.copyAddress = copyAddress;
-window.saveWallet = saveWallet;
-
-window.demoDeposit = () =>
-  createTestRequest('deposit');
-
-window.demoWithdraw = () =>
-  createTestRequest('withdrawal');
-
-initWallet();
-
+initDashboard();
