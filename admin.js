@@ -885,4 +885,13 @@ function connectAdminControls() {
 async function startAdminPanel() {
   connectAdminControls();
 
-  const a
+  const allowed = await verifyAdmin();
+
+  if (!allowed) return;
+
+  showSection('dashboard');
+
+  await loadCustomers();
+}
+
+startAdminPanel();
