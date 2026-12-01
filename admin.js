@@ -838,7 +838,6 @@ async function loadActivity() {
     box.textContent = 'Activity error: ' + error.message;
   }
 }
-
 async function loadTestAddress() {
   setText('currentTestAddress', 'Loading...');
 
@@ -856,5 +855,15 @@ async function loadTestAddress() {
 
     setText(
       'currentTestAddress',
-      data?.value || 'No test label
-      startAdminPanel();
+      data?.value || 'No test label'
+    );
+
+  } catch (error) {
+    setText(
+      'currentTestAddress',
+      'Test label error: ' + error.message
+    );
+  }
+}
+
+startAdminPanel();
