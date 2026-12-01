@@ -857,3 +857,4 @@ async function loadTestAddress() {
     setText(
       'currentTestAddress',
       data?.value || 'No test label
+      startAdminPanel();
