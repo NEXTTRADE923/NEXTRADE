@@ -2,40 +2,86 @@ import { supabase } from './supabase.js';
 
 const form = document.getElementById('adminLoginForm');
 const status = document.getElementById('status');
+const button = form?.querySelector('button[type="submit"]');
 
-form.addEventListener('submit', async (e) => {
-  e.preventDefault();
+function setStatus(message) {
+  if (status) status.textContent = message;
+}
 
-  const email = document.getElementById('email').value.trim();
-  const password = document.getElementById('password').value;
+function withTimeout(promise, label, ms = 15000) {
+  let timer;
 
-  status.textContent = 'Checking admin access...';
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(label + ' timed out. Check internet and Supabase.'));
+    }, ms);
+  });
 
-  try {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
+  return Promise.race([promise, timeout])
+    .finally(() => clearTimeout(timer));
+}
 
-    if (error) throw error;
+if (!form || !status) {
+  console.error('Admin login HTML elements not found.');
+} else {
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
 
-    const { data: admin, error: adminError } = await supabase
-      .from('admin_users')
-      .select('user_id')
-      .eq('user_id', data.user.id)
-      .maybeSingle();
+    const email = document.getElementById('email')?.value.trim();
+    const password = document.getElementById('password')?.value;
 
-    if (adminError) throw adminError;
-
-    if (!admin) {
-      await supabase.auth.signOut();
-      status.textContent = 'This account is not authorized as admin.';
+    if (!email || !password) {
+      setStatus('Please enter email and password.');
       return;
     }
 
-    window.location.href = 'admin.html';
+    if (button) button.disabled = true;
 
-  } catch (error) {
-    status.textContent = 'Login failed: ' + error.message;
-  }
-});
+    try {
+      setStatus('Signing in...');
+
+      const { data, error } = await withTimeout(
+        supabase.auth.signInWithPassword({
+          email,
+          password
+        }),
+        'Login request'
+      );
+
+      if (error) throw error;
+
+      if (!data?.user?.id) {
+        throw new Error('User login was not completed.');
+      }
+
+      setStatus('Checking admin permissions...');
+
+      const { data: admin, error: adminError } = await withTimeout(
+        supabase
+          .from('admin_users')
+          .select('user_id')
+          .eq('user_id', data.user.id)
+          .maybeSingle(),
+        'Admin verification'
+      );
+
+      if (adminError) throw adminError;
+
+      if (!admin) {
+        await supabase.auth.signOut();
+        throw new Error('This account is not authorized as admin.');
+      }
+
+      setStatus('Admin verified. Opening panel...');
+
+      window.location.replace('admin.html');
+
+    } catch (error) {
+      console.error('Admin login error:', error);
+
+      setStatus('Login failed: ' + (error.message || 'Unknown error'));
+
+      if (button) button.disabled = false;
+    }
+  });
+                        }
