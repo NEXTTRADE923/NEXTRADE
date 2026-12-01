@@ -1,4 +1,3 @@
-
 import { supabase } from './supabase.js';
 
 const $ = id => document.getElementById(id);
@@ -120,7 +119,7 @@ async function verifyAdmin() {
     if (sessionError) throw sessionError;
 
     if (!sessionData.session) {
-      location.href = 'admin-login.html';
+      window.location.href = 'admin-login.html';
       return false;
     }
 
@@ -159,10 +158,13 @@ async function loadDashboard() {
     setText('dashboardSummary', 'Total customers: ' + (count ?? 0));
 
     const { count: requestCount, error: requestError } =
-      await supabase
-        .from('payment_requests')
-        .select('id', { count: 'exact', head: true })
-        .eq('status', 'pending');
+      await withTimeout(
+        supabase
+          .from('payment_requests')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'pending'),
+        'Test request count'
+      );
 
     if (requestError) throw requestError;
 
@@ -214,7 +216,8 @@ async function loadCustomers() {
 
     renderCustomers();
     fillCustomerSelect();
-    loadDashboard();
+
+    await loadDashboard();
 
   } catch (error) {
     box.textContent = 'Customer error: ' + error.message;
@@ -297,8 +300,8 @@ async function openCustomer(userId) {
   showSection('customerDetails');
 
   const customer = selectedCustomer;
-
   const details = $('selectedCustomer');
+
   if (details) {
     details.innerHTML = '';
 
@@ -312,8 +315,13 @@ async function openCustomer(userId) {
     );
   }
 
-  $('vipLevelSelect').value = String(customer.vip_level || 1);
-  $('vipTaskTarget').value = String(customer.task_target || 0);
+  if ($('vipLevelSelect')) {
+    $('vipLevelSelect').value = String(customer.vip_level || 1);
+  }
+
+  if ($('vipTaskTarget')) {
+    $('vipTaskTarget').value = String(customer.task_target || 0);
+  }
 
   setText(
     'customerOrderStatus',
@@ -345,8 +353,8 @@ async function saveVipSettings() {
     return;
   }
 
-  const vip = Number($('vipLevelSelect').value);
-  const target = Number($('vipTaskTarget').value);
+  const vip = Number($('vipLevelSelect')?.value);
+  const target = Number($('vipTaskTarget')?.value);
 
   if (!Number.isInteger(vip) || vip < 1 || vip > 5) {
     setText('vipSettingsStatus', 'VIP must be between 1 and 5.');
@@ -359,7 +367,8 @@ async function saveVipSettings() {
   }
 
   const button = $('saveVipSettings');
-  button.disabled = true;
+  if (button) button.disabled = true;
+
   setText('vipSettingsStatus', 'Saving settings...');
 
   try {
@@ -378,18 +387,20 @@ async function saveVipSettings() {
     selectedCustomer.task_target = target;
 
     setText('adminTotalTarget', target);
+
     setText(
       'adminRemainingOrders',
       Math.max(0, target - Number(selectedCustomer.completed_orders || 0))
     );
 
     setText('vipSettingsStatus', 'VIP settings saved successfully.');
+
     await loadCustomers();
 
   } catch (error) {
     showError('vipSettingsStatus', error);
   } finally {
-    button.disabled = false;
+    if (button) button.disabled = false;
   }
 }
 
@@ -424,7 +435,7 @@ async function adjustDemoBalance(direction) {
     return;
   }
 
-  const amount = Number($('walletAdjustmentAmount').value);
+  const amount = Number($('walletAdjustmentAmount')?.value);
 
   if (!Number.isFinite(amount) || amount <= 0) {
     setText('walletAdjustmentStatus', 'Enter a valid points amount.');
@@ -447,7 +458,10 @@ async function adjustDemoBalance(direction) {
     if (error) throw error;
 
     setText('walletAdjustmentStatus', 'Simulated points updated.');
-    $('walletAdjustmentAmount').value = '';
+
+    if ($('walletAdjustmentAmount')) {
+      $('walletAdjustmentAmount').value = '';
+    }
 
     await loadDemoWallet(selectedCustomer.id);
 
@@ -457,7 +471,10 @@ async function adjustDemoBalance(direction) {
 }
 
 async function setOrdersPaused(paused) {
-  if (!selectedCustomer) return;
+  if (!selectedCustomer) {
+    setText('customerOrderStatus', 'Select a customer first.');
+    return;
+  }
 
   setText('customerOrderStatus', 'Updating task status...');
 
@@ -596,7 +613,6 @@ async function loadPaymentRequests() {
 
     paymentRequests.forEach(request => {
       const customer = customers.find(c => c.id === request.user_id);
-
       const actions = [];
 
       if (request.status === 'pending') {
@@ -655,7 +671,7 @@ async function updatePaymentRequest(requestId, status) {
 async function sendNotice(userId, title, message, statusId) {
   if (!userId || !title.trim() || !message.trim()) {
     setText(statusId, 'Select a customer and enter title and message.');
-    return;
+    return false;
   }
 
   setText(statusId, 'Sending notification...');
@@ -691,8 +707,8 @@ async function sendSelectedCustomerNotice() {
 
   const success = await sendNotice(
     selectedCustomer.id,
-    $('customerNoticeTitle').value,
-    $('customerNoticeMessage').value,
+    $('customerNoticeTitle')?.value || '',
+    $('customerNoticeMessage')?.value || '',
     'customerNoticeStatus'
   );
 
@@ -703,12 +719,12 @@ async function sendSelectedCustomerNotice() {
 }
 
 async function sendGeneralNotification() {
-  const userId = $('notifyCustomer').value;
+  const userId = $('notifyCustomer')?.value || '';
 
   const success = await sendNotice(
     userId,
-    $('notificationTitle').value,
-    $('notificationText').value,
+    $('notificationTitle')?.value || '',
+    $('notificationText')?.value || '',
     'notificationStatus'
   );
 
@@ -838,32 +854,8 @@ async function loadActivity() {
     box.textContent = 'Activity error: ' + error.message;
   }
 }
+
 async function loadTestAddress() {
   setText('currentTestAddress', 'Loading...');
 
-  try {
-    const { data, error } = await withTimeout(
-      supabase
-        .from('platform_settings')
-        .select('key, value')
-        .eq('key', 'trc20_test_address')
-        .maybeSingle(),
-      'Test label loading'
-    );
-
-    if (error) throw error;
-
-    setText(
-      'currentTestAddress',
-      data?.value || 'No test label'
-    );
-
-  } catch (error) {
-    setText(
-      'currentTestAddress',
-      'Test label error: ' + error.message
-    );
-  }
-}
-
-startAdminPanel();
+  
