@@ -4,9 +4,8 @@ const $ = id => document.getElementById(id);
 
 let customers = [];
 let selectedCustomer = null;
-let paymentRequests = [];
 
-const ADMIN_TIMEOUT = 15000;
+const TIMEOUT = 15000;
 
 function setText(id, value) {
   const el = $(id);
@@ -18,8 +17,8 @@ function withTimeout(promise, label) {
     promise,
     new Promise((_, reject) =>
       setTimeout(
-        () => reject(new Error(label + ' timed out. Refresh and try again.')),
-        ADMIN_TIMEOUT
+        () => reject(new Error(label + ' timed out. Please refresh.')),
+        TIMEOUT
       )
     )
   ]);
@@ -33,12 +32,7 @@ function customerName(customer) {
 }
 
 function formatDate(value) {
-  if (!value) return 'N/A';
-  return new Date(value).toLocaleString();
-}
-
-function showError(id, error) {
-  setText(id, 'Error: ' + (error?.message || error));
+  return value ? new Date(value).toLocaleString() : 'N/A';
 }
 
 function addItem(container, title, description) {
@@ -78,7 +72,7 @@ function addActionItem(container, title, description, actions = []) {
     actions.forEach(action => {
       const button = document.createElement('button');
       button.textContent = action.label;
-      button.className = action.className || '';
+      if (action.className) button.className = action.className;
       button.addEventListener('click', action.onClick);
       actionBox.appendChild(button);
     });
@@ -89,27 +83,16 @@ function addActionItem(container, title, description, actions = []) {
   container.appendChild(item);
 }
 
-function showSection(sectionId) {
-  document.querySelectorAll('main section').forEach(section => {
-    section.classList.add('hidden');
-  });
-
-  $(sectionId)?.classList.remove('hidden');
-
-  if (sectionId === 'dashboard') loadDashboard();
-  if (sectionId === 'customers') loadCustomers();
-  if (sectionId === 'orders') loadOrders();
-  if (sectionId === 'paymentRequests') loadPaymentRequests();
-  if (sectionId === 'referrals') loadReferrals();
-  if (sectionId === 'support') loadSupport();
-  if (sectionId === 'history') loadActivity();
-  if (sectionId === 'settings') loadTestAddress();
+function showError(id, error) {
+  setText(id, 'Error: ' + (error?.message || error));
 }
 
-async function verifyAdmin() {
-  try {
-    setText('adminStatus', 'Checking admin access...');
+/* ADMIN VERIFICATION */
 
+async function verifyAdmin() {
+  setText('adminStatus', 'Checking admin access...');
+
+  try {
     const { data: sessionData, error: sessionError } =
       await withTimeout(
         supabase.auth.getSession(),
@@ -118,7 +101,7 @@ async function verifyAdmin() {
 
     if (sessionError) throw sessionError;
 
-    if (!sessionData.session) {
+    if (!sessionData?.session) {
       window.location.href = 'admin-login.html';
       return false;
     }
@@ -144,7 +127,31 @@ async function verifyAdmin() {
   }
 }
 
+/* NAVIGATION */
+
+function showSection(sectionId) {
+  document.querySelectorAll('main section').forEach(section => {
+    section.classList.add('hidden');
+  });
+
+  $(sectionId)?.classList.remove('hidden');
+
+  if (sectionId === 'dashboard') loadDashboard();
+  if (sectionId === 'customers') loadCustomers();
+  if (sectionId === 'orders') loadOrders();
+  if (sectionId === 'paymentRequests') loadTestRequests();
+  if (sectionId === 'referrals') loadReferrals();
+  if (sectionId === 'support') loadSupport();
+  if (sectionId === 'history') loadActivity();
+  if (sectionId === 'settings') loadTestAddress();
+}
+
+/* DASHBOARD */
+
 async function loadDashboard() {
+  setText('dashboardSummary', 'Loading dashboard...');
+  setText('paymentSummary', 'Practice panel only');
+
   try {
     const { count, error } = await withTimeout(
       supabase
@@ -155,28 +162,22 @@ async function loadDashboard() {
 
     if (error) throw error;
 
-    setText('dashboardSummary', 'Total customers: ' + (count ?? 0));
-
-    const { count: requestCount, error: requestError } =
-      await withTimeout(
-        supabase
-          .from('payment_requests')
-          .select('id', { count: 'exact', head: true })
-          .eq('status', 'pending'),
-        'Test request count'
-      );
-
-    if (requestError) throw requestError;
+    setText(
+      'dashboardSummary',
+      'Total customers: ' + (count ?? 0)
+    );
 
     setText(
       'paymentSummary',
-      'Pending test requests: ' + (requestCount ?? 0)
+      'Real-money payment features are disabled. Practice system only.'
     );
 
   } catch (error) {
     showError('dashboardSummary', error);
   }
 }
+
+/* CUSTOMERS */
 
 async function loadCustomers() {
   const box = $('customerList');
@@ -230,11 +231,6 @@ function renderCustomers() {
 
   box.innerHTML = '';
 
-  if (!customers.length) {
-    box.textContent = 'No customers found.';
-    return;
-  }
-
   const search = ($('customerSearch')?.value || '')
     .trim()
     .toLowerCase();
@@ -251,7 +247,7 @@ function renderCustomers() {
   });
 
   if (!filtered.length) {
-    box.textContent = 'No matching customers.';
+    box.textContent = 'No matching customers found.';
     return;
   }
 
@@ -276,16 +272,16 @@ function fillCustomerSelect() {
 
   select.innerHTML = '';
 
-  const option = document.createElement('option');
-  option.value = '';
-  option.textContent = 'Select customer';
-  select.appendChild(option);
+  const first = document.createElement('option');
+  first.value = '';
+  first.textContent = 'Select customer';
+  select.appendChild(first);
 
   customers.forEach(customer => {
-    const customerOption = document.createElement('option');
-    customerOption.value = customer.id;
-    customerOption.textContent = customerName(customer);
-    select.appendChild(customerOption);
+    const option = document.createElement('option');
+    option.value = customer.id;
+    option.textContent = customerName(customer);
+    select.appendChild(option);
   });
 }
 
@@ -310,7 +306,6 @@ async function openCustomer(userId) {
       customerName(customer),
       'Email: ' + (customer.email || 'N/A') +
       ' | Username: ' + (customer.username || 'N/A') +
-      ' | Mobile: ' + (customer.mobile || 'N/A') +
       ' | Referral code: ' + (customer.referral_code || 'N/A')
     );
   }
@@ -325,19 +320,20 @@ async function openCustomer(userId) {
 
   setText(
     'customerOrderStatus',
-    customer.orders_paused ? 'Tasks are paused.' : 'Tasks are active.'
+    customer.orders_paused ? 'Practice tasks are paused.' : 'Practice tasks are active.'
   );
 
   setText('adminCompletedOrders', customer.completed_orders || 0);
   setText('adminTotalTarget', customer.task_target || 0);
 
-  const remaining = Math.max(
-    0,
-    Number(customer.task_target || 0) -
-    Number(customer.completed_orders || 0)
+  setText(
+    'adminRemainingOrders',
+    Math.max(
+      0,
+      Number(customer.task_target || 0) -
+      Number(customer.completed_orders || 0)
+    )
   );
-
-  setText('adminRemainingOrders', remaining);
 
   setText('vipSettingsStatus', '');
   setText('walletAdjustmentStatus', '');
@@ -346,6 +342,8 @@ async function openCustomer(userId) {
   await loadDemoWallet(userId);
   await loadCustomerOrders(userId);
 }
+
+/* VIP AND PRACTICE TASK SETTINGS */
 
 async function saveVipSettings() {
   if (!selectedCustomer) {
@@ -362,14 +360,14 @@ async function saveVipSettings() {
   }
 
   if (!Number.isInteger(target) || target < 0 || target > 1000000) {
-    setText('vipSettingsStatus', 'Enter a valid whole-number target.');
+    setText('vipSettingsStatus', 'Enter a valid task target.');
     return;
   }
 
   const button = $('saveVipSettings');
   if (button) button.disabled = true;
 
-  setText('vipSettingsStatus', 'Saving settings...');
+  setText('vipSettingsStatus', 'Saving practice settings...');
 
   try {
     const { error } = await withTimeout(
@@ -378,7 +376,7 @@ async function saveVipSettings() {
         p_vip_level: vip,
         p_task_target: target
       }),
-      'VIP settings save'
+      'Practice settings save'
     );
 
     if (error) throw error;
@@ -390,10 +388,13 @@ async function saveVipSettings() {
 
     setText(
       'adminRemainingOrders',
-      Math.max(0, target - Number(selectedCustomer.completed_orders || 0))
+      Math.max(
+        0,
+        target - Number(selectedCustomer.completed_orders || 0)
+      )
     );
 
-    setText('vipSettingsStatus', 'VIP settings saved successfully.');
+    setText('vipSettingsStatus', 'Practice settings saved.');
 
     await loadCustomers();
 
@@ -404,8 +405,10 @@ async function saveVipSettings() {
   }
 }
 
+/* PRACTICE POINTS ONLY */
+
 async function loadDemoWallet(userId) {
-  setText('adminWalletBalance', 'Loading...');
+  setText('adminWalletBalance', 'Loading practice points...');
 
   try {
     const { data, error } = await withTimeout(
@@ -414,14 +417,14 @@ async function loadDemoWallet(userId) {
         .select('balance')
         .eq('user_id', userId)
         .maybeSingle(),
-      'Simulated wallet loading'
+      'Practice points loading'
     );
 
     if (error) throw error;
 
     setText(
       'adminWalletBalance',
-      Number(data?.balance || 0).toFixed(2) + ' practice points'
+      'Practice points: ' + (data?.balance ?? 0)
     );
 
   } catch (error) {
@@ -444,7 +447,7 @@ async function adjustDemoBalance(direction) {
 
   const signedAmount = direction === 'add' ? amount : -amount;
 
-  setText('walletAdjustmentStatus', 'Updating simulated points...');
+  setText('walletAdjustmentStatus', 'Updating practice points...');
 
   try {
     const { error } = await withTimeout(
@@ -452,12 +455,12 @@ async function adjustDemoBalance(direction) {
         p_user_id: selectedCustomer.id,
         p_amount: signedAmount
       }),
-      'Simulated points update'
+      'Practice points update'
     );
 
     if (error) throw error;
 
-    setText('walletAdjustmentStatus', 'Simulated points updated.');
+    setText('walletAdjustmentStatus', 'Practice points updated.');
 
     if ($('walletAdjustmentAmount')) {
       $('walletAdjustmentAmount').value = '';
@@ -470,13 +473,15 @@ async function adjustDemoBalance(direction) {
   }
 }
 
+/* PAUSE / RESUME PRACTICE TASKS */
+
 async function setOrdersPaused(paused) {
   if (!selectedCustomer) {
     setText('customerOrderStatus', 'Select a customer first.');
     return;
   }
 
-  setText('customerOrderStatus', 'Updating task status...');
+  setText('customerOrderStatus', 'Updating practice task status...');
 
   try {
     const { error } = await withTimeout(
@@ -484,7 +489,7 @@ async function setOrdersPaused(paused) {
         .from('profiles')
         .update({ orders_paused: paused })
         .eq('id', selectedCustomer.id),
-      'Task status update'
+      'Practice task status update'
     );
 
     if (error) throw error;
@@ -493,7 +498,7 @@ async function setOrdersPaused(paused) {
 
     setText(
       'customerOrderStatus',
-      paused ? 'Tasks are paused.' : 'Tasks are active.'
+      paused ? 'Practice tasks are paused.' : 'Practice tasks are active.'
     );
 
     await loadCustomers();
@@ -503,11 +508,13 @@ async function setOrdersPaused(paused) {
   }
 }
 
+/* CUSTOMER PRACTICE TASK HISTORY */
+
 async function loadCustomerOrders(userId) {
   const box = $('customerOrders');
   if (!box) return;
 
-  box.textContent = 'Loading customer task history...';
+  box.textContent = 'Loading practice task history...';
 
   try {
     const { data, error } = await withTimeout(
@@ -517,7 +524,7 @@ async function loadCustomerOrders(userId) {
         .eq('user_id', userId)
         .order('created_at', { ascending: false })
         .limit(100),
-      'Customer task history'
+      'Practice task history'
     );
 
     if (error) throw error;
@@ -550,6 +557,10 @@ async function loadOrders() {
   box.textContent = 'Loading practice tasks...';
 
   try {
+    if (!customers.length) {
+      await loadCustomers();
+    }
+
     const { data, error } = await withTimeout(
       supabase
         .from('orders')
@@ -585,88 +596,17 @@ async function loadOrders() {
   }
 }
 
-async function loadPaymentRequests() {
+/* REAL PAYMENT FEATURES DISABLED */
+
+async function loadTestRequests() {
   const box = $('paymentRequestList');
   if (!box) return;
 
-  box.textContent = 'Loading test requests...';
-
-  try {
-    const { data, error } = await withTimeout(
-      supabase
-        .from('payment_requests')
-        .select('id, user_id, request_type, amount, status, created_at')
-        .order('created_at', { ascending: false })
-        .limit(200),
-      'Test request loading'
-    );
-
-    if (error) throw error;
-
-    paymentRequests = data || [];
-    box.innerHTML = '';
-
-    if (!paymentRequests.length) {
-      box.textContent = 'No test requests found.';
-      return;
-    }
-
-    paymentRequests.forEach(request => {
-      const customer = customers.find(c => c.id === request.user_id);
-      const actions = [];
-
-      if (request.status === 'pending') {
-        actions.push({
-          label: 'Mark Test Approved',
-          onClick: () => updatePaymentRequest(request.id, 'approved')
-        });
-
-        actions.push({
-          label: 'Reject Test',
-          className: 'danger',
-          onClick: () => updatePaymentRequest(request.id, 'rejected')
-        });
-      }
-
-      addActionItem(
-        box,
-        (request.request_type || 'Test') + ' request',
-        'Customer: ' + customerName(customer) +
-        ' | Points: ' + request.amount +
-        ' | Status: ' + request.status +
-        ' | Date: ' + formatDate(request.created_at),
-        actions
-      );
-    });
-
-  } catch (error) {
-    box.textContent = 'Test request error: ' + error.message;
-  }
+  box.textContent =
+    'Real-money deposits and withdrawals are not available in this practice panel.';
 }
 
-async function updatePaymentRequest(requestId, status) {
-  if (!confirm('Change this test request status to ' + status + '?')) {
-    return;
-  }
-
-  try {
-    const { error } = await withTimeout(
-      supabase
-        .from('payment_requests')
-        .update({ status })
-        .eq('id', requestId),
-      'Test request update'
-    );
-
-    if (error) throw error;
-
-    await loadPaymentRequests();
-    await loadDashboard();
-
-  } catch (error) {
-    alert('Request update error: ' + error.message);
-  }
-}
+/* NOTIFICATIONS */
 
 async function sendNotice(userId, title, message, statusId) {
   if (!userId || !title.trim() || !message.trim()) {
@@ -734,6 +674,8 @@ async function sendGeneralNotification() {
   }
 }
 
+/* REFERRALS - DISPLAY ONLY */
+
 async function loadReferrals() {
   const box = $('referralList');
   if (!box) return;
@@ -769,6 +711,8 @@ async function loadReferrals() {
     box.textContent = 'Referral error: ' + error.message;
   }
 }
+
+/* SUPPORT */
 
 async function loadSupport() {
   const box = $('supportList');
@@ -813,6 +757,8 @@ async function loadSupport() {
   }
 }
 
+/* ACTIVITY */
+
 async function loadActivity() {
   const box = $('activityList');
   if (!box) return;
@@ -855,7 +801,88 @@ async function loadActivity() {
   }
 }
 
-async function loadTestAddress() {
-  setText('currentTestAddress', 'Loading...');
+/* SETTINGS - NO CRYPTO ADDRESS */
 
-  
+async function loadTestAddress() {
+  setText(
+    'currentTestAddress',
+    'Crypto address settings are disabled. Practice mode only.'
+  );
+}
+
+function saveTestAddress() {
+  setText(
+    'testAddressStatus',
+    'Real crypto addresses and transfers are disabled.'
+  );
+}
+
+/* BUTTONS AND EVENTS */
+
+function connectAdminControls() {
+  document.querySelectorAll('[data-section]').forEach(button => {
+    button.addEventListener('click', () => {
+      const section = button.dataset.section;
+      if (section) showSection(section);
+    });
+  });
+
+  $('customerSearch')?.addEventListener('input', renderCustomers);
+
+  $('saveVipSettings')?.addEventListener('click', saveVipSettings);
+
+  $('addWalletBalance')?.addEventListener('click', () => {
+    adjustDemoBalance('add');
+  });
+
+  $('deductWalletBalance')?.addEventListener('click', () => {
+    adjustDemoBalance('deduct');
+  });
+
+  $('pauseOrders')?.addEventListener('click', () => {
+    setOrdersPaused(true);
+  });
+
+  $('resumeOrders')?.addEventListener('click', () => {
+    setOrdersPaused(false);
+  });
+
+  $('sendCustomerNotice')?.addEventListener(
+    'click',
+    sendSelectedCustomerNotice
+  );
+
+  $('sendNotification')?.addEventListener(
+    'click',
+    sendGeneralNotification
+  );
+
+  $('refreshPaymentRequests')?.addEventListener(
+    'click',
+    loadTestRequests
+  );
+
+  $('saveTestAddress')?.addEventListener(
+    'click',
+    saveTestAddress
+  );
+
+  $('backCustomers')?.addEventListener('click', () => {
+    showSection('customers');
+  });
+
+  $('logoutButton')?.addEventListener('click', async () => {
+    try {
+      await supabase.auth.signOut();
+    } finally {
+      window.location.href = 'admin-login.html';
+    }
+  });
+}
+
+/* START ADMIN PANEL */
+
+async function startAdminPanel() {
+  connectAdminControls();
+
+  const a
